@@ -7,11 +7,11 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, TextView, Scrollbar } from "gpui-base";
-import { checking, closeOverlay, props, setShared, shared, spaces, theme } from "herdr";
+import { checking, closeOverlay, props, run, setShared, shared, spaces, theme } from "herdr";
 import { TaskList, OPEN, tasks } from "./store.js";
 import {
   agentIndex, agentMark, ago, allowPanel, goToAgent, groupHeader, groups, narrow, openMenu, openStart,
-  programIcon, showPanel, STATUS_LABEL, statusColor, taskRow, who,
+  panelShown, programIcon, showPanel, STATUS_LABEL, statusColor, taskRow, togglePanel, who,
 } from "./ui.js";
 
 const STATUSES = ["todo", "doing", "review", "done", "dropped"];
@@ -81,9 +81,13 @@ export default class Tasks extends View {
       prefix: this.view,
       agentOf,
       selected,
+      // In the sidebar, a click on the task the panel shows closes the panel again.
       onClick: (task, _e, cx) => {
-        setShared("tasks.selected", task.id);
-        if (this.view === "sidebar") showPanel(task.id);
+        if (this.view === "sidebar" && selected && panelShown()) run("layout.hide", { id: "panel" });
+        else {
+          setShared("tasks.selected", task.id);
+          if (this.view === "sidebar") showPanel(task.id);
+        }
         cx.notify();
       },
       onHover: (task, hovered, cx) => {
@@ -130,9 +134,9 @@ export default class Tasks extends View {
       return v_flex().size_full().bg(t.chrome).items_center().pt(8)
         .child(div().id("tasks-rail").size(28).rounded(7).flex().items_center().justify_center().text_size(11).font_semibold()
           .text_color(t.muted).hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(`${open.length} open tasks`)
-          .on_click(() => showPanel()).child(String(open.length)));
+          .on_click(() => togglePanel()).child(String(open.length)));
     }
-    const msg = this.message(t);
+    const msg = this.message(t), shown = panelShown();
     return v_flex().id("tasks-sidebar").size_full().min_h(0).bg(t.chrome).text_size(13).track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.adding) { this.adding = false; this.input.set_value(""); this.input.blur(); cx.stop_propagation(); cx.notify(); }
@@ -142,8 +146,10 @@ export default class Tasks extends View {
           .when(open.length > 0, (el) => el.child(div().text_color(t.dim).child(String(open.length)))))
         .child(h_flex().gap(2)
           .child(div().id("tasks-open-panel").size(26).flex_none().flex().items_center().justify_center().rounded(6)
-            .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Open the Tasks panel")
-            .on_click(() => showPanel()).child(svg("mods/workspace-chrome/panel-right.svg").size(14)))
+            .when(shown, (el) => el.text_color(t.accent))
+            .hover((s) => s.bg(t.hover).text_color(shown ? t.accent : t.foreground))
+            .tooltip(shown ? "Hide the Tasks panel" : "Show the Tasks panel")
+            .on_click(() => togglePanel()).child(svg("mods/workspace-chrome/panel-right.svg").size(14)))
           .child(div().id("tasks-new").size(26).flex_none().flex().items_center().justify_center().rounded(6)
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(`New task in ${here() ?? "no space"}`)
             .on_click((_e, cx) => { this.adding = true; this.input.focus(); cx.notify(); })

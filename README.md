@@ -56,7 +56,10 @@ One task list for you and your agents. The `tasks` CLI keeps it (a separate proj
     done (✓), dropped (–). A click on it marks the task done, or reopens it.
   - At the end of the row: the live status of the task's agent (spinner, "Needs you", done dot).
   - `+` adds a task to the shown space. Hover a task and click ▶ to start an agent for it.
-  - A click opens the task in the Tasks panel. A right-click opens a menu (start, go to the agent, change the status).
+  - A click opens the task in the Tasks panel. A second click on the same task closes the panel.
+    A right-click opens a menu (start, go to the agent, change the status).
+  - The panel button in the header shows or hides the Tasks panel, as `cmd-shift-t` does.
+    It has the accent color while the panel shows Tasks.
 - **Tasks panel** (`cmd-shift-t`, in the place of Changes): the list (this space or all), the selected task
   (status, agent and "Go to agent", description, history and notes, Edit, Delete) and a "New task" field.
 - **Start an agent (▶):** a dialog shows the space (default: the task's space), the agent and the first message.

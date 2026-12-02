@@ -31,6 +31,18 @@ export function showPanel(id) {
   run("layout.show", { id: "panel" });
 }
 
+// True when the right panel is open on Tasks (not on Changes or Files).
+export function panelShown() {
+  const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
+  return Boolean(panel && body && !panel.hidden && body.active === "tasks");
+}
+
+// As cmd-shift-t: Tasks shown, hide the panel; else show the panel on Tasks.
+export function togglePanel() {
+  if (panelShown()) run("layout.hide", { id: "panel" });
+  else showPanel();
+}
+
 export function openStart(task) {
   openOverlay({ mod: "task-start", kind: "dialog", width: 640, height: 560, props: { id: task.id } });
 }
