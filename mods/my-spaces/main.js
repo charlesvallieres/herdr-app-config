@@ -3,6 +3,8 @@
 // Under each space row: its agents, and their sub-agents under them (this mod replaces
 // the agents list, so it also sets the agent navigation order). Click a space to
 // switch, right-click for its menu, drag to reorder. Click an agent to focus its pane.
+// A row whose terminal runs a web server (a process under it listens on a port and answers
+// HTTP) shows "3000 ↗": a click opens the server's address in the browser. This computer only.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
@@ -149,6 +151,61 @@ export function tone(t, status) {
   return t[status] ?? t.unknown;
 }
 
+// --- Web servers under the terminals (2026-12-02) ---
+
+// How often the listening ports are read (lsof and ps), while the window shows.
+const PORT_SCAN = 5000;
+// Ports that answer HTTP but aren't an app: the Node inspector, Chrome's remote debugging, livereload.
+const NOT_APPS = new Set([9222, 9229, 35729]);
+// From here up, the system picks the port (macOS: 49152–65535). Agents' own servers use one
+// (each Claude Code listens on one and answers HTTP); a dev server has a fixed port below.
+const AUTO_PORTS = 49152;
+// History lines read to find the address a server printed when it started.
+const URL_LINES = "3000";
+// Asset servers, by their process's command line (`node .../.bin/vite --mode development`,
+// `bin/vite dev`, `webpack serve`). A tab that also runs another server (puma, rails) hides them:
+// its link goes to the app. Alone (a front-end project), an asset server shows.
+const ASSET_SERVERS = /(?:^|[\s/])(?:vite|webpack|webpack-dev-server|shakapacker-dev-server|webpacker-dev-server)(?=\s|$)/;
+
+// `lsof -Fpn` output -> pid -> its listening ports.
+function listening(out) {
+  const by = new Map();
+  let pid = 0;
+  for (const line of (out ?? "").split("\n")) {
+    if (line[0] === "p") pid = Number(line.slice(1));
+    else if (line[0] === "n" && pid) {
+      const port = Number(line.slice(line.lastIndexOf(":") + 1));
+      if (!port || port >= AUTO_PORTS || NOT_APPS.has(port)) continue;
+      if (!by.has(pid)) by.set(pid, new Set());
+      by.get(pid).add(port);
+    }
+  }
+  return by;
+}
+
+// The host a server (or an agent) printed for `port`, without the path: the app's start page, not
+// a page someone mentioned. A name (app.lvh.me, localhost) wins over a loopback IP, a loopback IP
+// over a network one; the latest wins a tie. A wildcard (0.0.0.0, [::]) and the IPv6 loopback
+// ([::1]) are localhost.
+function urlIn(text, port) {
+  const found = [...(text ?? "").matchAll(new RegExp(`https?://[^\\s'"<>()/]+:${port}(?![0-9])`, "g"))];
+  let best = null, bestRank = Infinity;
+  for (const m of found) {
+    const url = m[0].replace(/\/\/(?:0\.0\.0\.0|\[::1?\])(?=:)/, "//localhost");
+    const host = url.replace(/^https?:\/\//, "").replace(new RegExp(`:${port}.*$`), "");
+    const rank = /^(?:127\.|\[::1\])/.test(host) ? 2 : /^[\d.]+$|^\[/.test(host) ? 3 : host === "localhost" ? 1 : 0;
+    if (rank <= bestRank) { best = url; bestRank = rank; }
+  }
+  return best;
+}
+
+// Rows' servers, one entry per port, lowest port first.
+function mergeApps(...lists) {
+  const by = new Map();
+  for (const app of lists.flat()) if (!by.has(app.port)) by.set(app.port, app);
+  return [...by.values()].sort((a, b) => a.port - b.port);
+}
+
 export default class Spaces extends View {
   init(_props, cx) {
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
@@ -174,6 +231,15 @@ export default class Spaces extends View {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    // Web servers: terminal -> [{ port, url }], and what is known of each process and port.
+    this.ports = new Map();
+    this.pids = new Map(); // terminal -> its own process (from `hc get`)
+    this.http = new Map(); // "pid:port" -> it answers HTTP
+    this.urls = new Map(); // "terminal:pid:port" -> { url, found, tries }
+    if (!checking()) {
+      this.scanPorts(cx);
+      cx.timer.every(PORT_SCAN, (cx) => this.scanPorts(cx));
+    }
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Refresh only when the refs could have changed (see `due`).
@@ -268,6 +334,98 @@ export default class Spaces extends View {
   sameRepo(key, keys) {
     const repo = this.git[key]?.repo;
     return [key, ...(repo ? [...keys].filter((k) => this.git[k]?.repo === repo) : [])];
+  }
+
+  // One look at the listening ports at a time; nothing while the window is hidden.
+  scanPorts(cx) {
+    if (this.scanning || window()?.visible === false) return;
+    this.scanning = true;
+    cx.spawn(async (cx) => {
+      try { await this.findPorts(); } catch {}
+      this.scanning = false;
+      const key = JSON.stringify([...this.ports]);
+      if (key !== this.portsKey) {
+        this.portsKey = key;
+        cx.notify();
+      }
+    });
+  }
+
+  // Each local terminal's process tree, and the ports its processes listen on that answer HTTP.
+  async findPorts() {
+    const live = terminals().filter((t) => t.state === "live" && !String(t.address).includes("/"));
+    const addresses = new Set(live.map((t) => t.address));
+    for (const a of this.pids.keys()) if (!addresses.has(a)) this.pids.delete(a);
+    await Promise.all(live.filter((t) => !this.pids.has(t.address)).map(async (t) => {
+      if (t.pid) return this.pids.set(t.address, t.pid);
+      const r = await hc(["get", t.address, "--json"]);
+      const pid = r.code === 0 ? JSON.parse(r.stdout).pid : null;
+      if (pid) this.pids.set(t.address, pid);
+    }));
+    const [ps, ls] = await Promise.all([
+      exec("ps", ["-axo", "pid=,ppid=,args="]),
+      exec("lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"]),
+    ]);
+    const kids = new Map(), args = new Map();
+    for (const line of ps.stdout.split("\n")) {
+      const m = /^\s*(\d+)\s+(\d+)\s?(.*)$/.exec(line);
+      if (!m) continue;
+      const pid = Number(m[1]), ppid = Number(m[2]);
+      args.set(pid, m[3]);
+      if (!kids.has(ppid)) kids.set(ppid, []);
+      kids.get(ppid).push(pid);
+    }
+    const open = listening(ls.stdout);
+    const ports = new Map();
+    const seenHttp = new Set(), seenUrls = new Set();
+    for (const t of live) {
+      const root = this.pids.get(t.address);
+      if (!root) continue;
+      const apps = [];
+      const queue = [root], seen = new Set();
+      while (queue.length) {
+        const pid = queue.pop();
+        if (seen.has(pid)) continue;
+        seen.add(pid);
+        queue.push(...(kids.get(pid) ?? []));
+        for (const port of open.get(pid) ?? []) {
+          if (apps.some((a) => a.port === port)) continue;
+          seenHttp.add(`${pid}:${port}`);
+          if (!(await this.answersHttp(pid, port))) continue;
+          seenUrls.add(`${t.address}:${pid}:${port}`);
+          apps.push({ port, url: await this.urlOf(t.address, pid, port), asset: ASSET_SERVERS.test(args.get(pid) ?? "") });
+        }
+      }
+      if (apps.length) ports.set(t.address, mergeApps(apps));
+    }
+    for (const k of this.http.keys()) if (!seenHttp.has(k)) this.http.delete(k);
+    for (const k of this.urls.keys()) if (!seenUrls.has(k)) this.urls.delete(k);
+    this.ports = ports;
+  }
+
+  // Asked once per process and port: any HTTP answer (even an error page) is a web server.
+  // A database or a debugger isn't. A timeout (an app still compiling) is asked again next time.
+  async answersHttp(pid, port) {
+    const key = `${pid}:${port}`;
+    if (this.http.has(key)) return this.http.get(key);
+    const r = await exec("curl", ["-s", "-o", "/dev/null", "-m", "2", "-w", "%{http_code}", `http://localhost:${port}/`]).catch(() => null);
+    if (!r) return false;
+    const code = r.stdout.trim();
+    const http = Boolean(code) && code !== "000";
+    if (http || r.code !== 28) this.http.set(key, http);
+    return http;
+  }
+
+  // The address the server printed in its terminal (read up to 3 times while it doesn't show),
+  // else http://localhost:<port>.
+  async urlOf(address, pid, port) {
+    const key = `${address}:${pid}:${port}`;
+    const known = this.urls.get(key);
+    if (known && (known.found || known.tries >= 3)) return known.url;
+    const r = await hc(["read", address, "--lines", URL_LINES]).catch(() => null);
+    const url = urlIn(r?.code === 0 ? r.stdout : "", port);
+    this.urls.set(key, { url: url ?? `http://localhost:${port}`, found: Boolean(url), tries: (known?.tries ?? 0) + 1 });
+    return this.urls.get(key).url;
   }
 
   refreshMachines(cx) {
@@ -418,6 +576,12 @@ export default class Spaces extends View {
     const leads = leadPanes(ps);
     // terminal -> the git branch in its pane's live folder (a sub-agent without a pane has none).
     this.branches = new Map(ps.filter((p) => p.terminal && p.branch).map((p) => [p.terminal, p.branch]));
+    // tab -> the terminals of its panes (their web servers show on the tab's rows).
+    this.tabTerminals = new Map();
+    for (const p of ps) if (p.terminal) {
+      if (!this.tabTerminals.has(p.tab)) this.tabTerminals.set(p.tab, []);
+      this.tabTerminals.get(p.tab).push(p.terminal);
+    }
     const tabs = new Map(spaces().flatMap((s) => (s.tabs ?? []).map((tab, n) => [tab.id, { ...tab, n: n + 1 }])));
     const perTab = new Map();
     for (const a of top) perTab.set(a.tab, (perTab.get(a.tab) ?? 0) + 1);
@@ -491,11 +655,12 @@ export default class Spaces extends View {
       }];
       const a = r.a;
       return [
-        { id: a.address, tabId: r.tabId, name: r.name, branch: this.branches.get(a.address), program: a.program, status: a.status, on: a.focused, lines: [last ? "└" : "├"], click: () => run("pane.focus", { pane: a.pane }) },
+        { id: a.address, address: a.address, tabId: r.tabId, name: r.name, branch: this.branches.get(a.address), program: a.program, status: a.status, on: a.focused, lines: [last ? "└" : "├"], click: () => run("pane.focus", { pane: a.pane }) },
         ...r.subs.map((s) => {
           const k = s.t;
           return {
             id: k.address,
+            address: k.address,
             tabId: r.tabId,
             name: k.name || k.template || k.program?.name || k.address,
             branch: this.branches.get(k.address),
@@ -516,6 +681,21 @@ export default class Spaces extends View {
       const first = specs.find((s) => s.tabId === onTab);
       if (first) first.on = true;
     }
+    // Web servers: an agent's or sub-agent's own on its row. One in a pane without a row
+    // (a shell beside an agent, or any pane of a tab without agents) on its tab's first row.
+    const ports = this.ports ?? new Map();
+    const rowed = new Set(specs.map((s) => s.address).filter(Boolean));
+    const firsts = new Set();
+    for (const s of specs) {
+      s.apps = s.address ? ports.get(s.address) ?? [] : [];
+      if (firsts.has(s.tabId)) continue;
+      firsts.add(s.tabId);
+      const others = (this.tabTerminals?.get(s.tabId) ?? []).filter((a) => !rowed.has(a));
+      s.apps = mergeApps(s.apps, ...others.map((a) => ports.get(a) ?? []));
+    }
+    // A tab with an app server (puma, rails) hides its asset servers (Vite, webpack) on all its rows.
+    const withApp = new Set(specs.filter((s) => s.apps.some((a) => !a.asset)).map((s) => s.tabId));
+    for (const s of specs) if (withApp.has(s.tabId)) s.apps = s.apps.filter((a) => !a.asset);
     return specs.map((s) => this.agentRow(t, s, indent));
   }
 
@@ -544,6 +724,23 @@ export default class Spaces extends View {
         .child(h_flex().h(18).items_center()
           .child(div().mr(8).flex_none().child(programIcon(r.program, 14, r.on ? t.foreground : t.muted)))
           .child(div().flex_1().min_w(0).truncate().text_color(r.on ? t.foreground : t.muted).child(r.name))
+          // Its web servers (at most 2): "3000 ↗" opens the address in the browser.
+          .children((r.apps ?? []).slice(0, 2).map((app) => div()
+            .id(`app-${r.id}-${app.port}`)
+            .ml(4)
+            .px(4)
+            .flex_none()
+            .rounded(4)
+            .text_size(11.5)
+            .text_color(t.accent)
+            .cursor_pointer()
+            .hover((s) => s.bg(t.hover))
+            .tooltip(app.url)
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              cx.spawn(async () => { await exec("open", [app.url]); });
+            })
+            .child(`${app.port} ↗`)))
           .when(Boolean(status), (el) => el.child(status)))
         // The branch under the name, lined up with the name's first letter.
         .when(Boolean(r.branch), (el) => el.child(h_flex().h(16).pl(22).gap(4).items_center().text_size(11).text_color(t.dim)

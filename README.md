@@ -22,6 +22,15 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
   - **Idle:** nothing.
 - The row on screen has the selected background. The active space has bright text, and the other spaces are dimmed.
 - A click on a row shows that agent or tab.
+- When a row's terminal runs a web server (a dev server, or a server an agent started), the row shows
+  its port, for example `3000 ↗`. A click opens it in the browser.
+  - The mod checks the listening ports every 5 seconds while the window shows (`lsof` and `ps`).
+  - A port counts when a process under that terminal listens on it and answers HTTP.
+    Ports from 49152 up are ignored: agents such as Claude Code listen on one.
+  - Asset servers (Vite, webpack dev server) are hidden when the tab also runs an app server (puma, rails).
+    A Vite server alone, as in a front-end project, still shows.
+  - The address is the one the server printed (for example `http://app.lvh.me:3000`), else `http://localhost:<port>`.
+  - Only terminals on this computer. The mod sends one `GET /` to each new server to check that it answers HTTP.
 - There is no separate agents list.
 - The tab bar is hidden (`cmd-shift-b` shows it). Use `cmd-t` for a new tab and `cmd-g` for the Changes panel.
 

@@ -62,6 +62,22 @@ Source: `~/.config/herdr/config.toml`.
   No status. Bright while it is the tab on screen. Click = `space.select` then `tab.select`.
   Backup from before this change: `backups/my-spaces-main.js.before-tabs-2026-12-01`
   (to revert: copy it over `mods/my-spaces/main.js`).
+- Web server links (2026-12-02, person's request): a row whose
+  terminal runs a web server shows `3000 ↗` (the port, in `accent`); a click runs `open <url>`, the tooltip shows the URL.
+  - Every 5 s while the window shows: `lsof -iTCP -sTCP:LISTEN` and `ps -axo pid,ppid`. A port counts when a
+    process under the terminal's own process (`hc get <t> --json` `pid`, cached) listens on it.
+  - Ignored: ports from 49152 up (system-picked: each Claude Code listens on one and answers HTTP),
+    and 9222, 9229, 35729 (`NOT_APPS`). Each new process and port gets one `curl` (GET /, 2 s):
+    any HTTP answer = a web server; no answer = a database or other, ignored. A timeout is asked again.
+  - Asset servers hidden (person's choice: the link goes to the app, not the assets): a listener whose
+    command line (`ps -axo args`) matches `ASSET_SERVERS` (vite, webpack, webpack-dev-server,
+    shakapacker-dev-server) is hidden on every row of a tab that has another server. Alone, it shows.
+    Probing `/@vite/client` doesn't work: a Rails app with vite_ruby proxies it (200).
+  - URL: the last `http(s)://<host>:<port>` in the terminal's last 3000 lines (`hc read`), host only
+    (no path). 0.0.0.0, [::] and [::1] become localhost; a name beats an IP. Else `http://localhost:<port>`.
+  - Row: an agent's or sub-agent's own servers on its row; servers in a pane without its own row
+    (a shell beside an agent, or a tab without agents) on its tab's first row. At most 2 per row.
+  - This computer only: remote terminals (`machine/t7`) are skipped (their localhost isn't this Mac's).
 - Selected background on the row on screen, not on the space (2026-12-01, person's choice):
   the focused agent's row, or the shown tab's row, gets `t.selected`. When the focused pane isn't an agent
   (a shell or mod beside agents), the shown tab's first row gets it. The space row has no background:
