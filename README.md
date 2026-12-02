@@ -31,6 +31,17 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
     A Vite server alone, as in a front-end project, still shows.
   - The address is the one the server printed (for example `http://app.lvh.me:3000`), else `http://localhost:<port>`.
   - Only terminals on this computer. The mod sends one `GET /` to each new server to check that it answers HTTP.
+- A folder can also give fixed links (a deployed report, a staging site). Put a `.herdr-links.json` file
+  in the project folder, with one label and one address per link:
+
+  ```json
+  { "report": "https://my-report.example.com" }
+  ```
+
+  - The rows of terminals in that folder, or in a folder under it, show `report ↗`.
+  - The nearest file wins. An empty `{}` hides the links of a file above it.
+  - The mod reads the file again every 15 seconds.
+  - To keep the file out of every repo, add `.herdr-links.json` to your global git ignore file.
 - There is no separate agents list.
 - The tab bar is hidden (`cmd-shift-b` shows it). Use `cmd-t` for a new tab and `cmd-g` for the Changes panel.
 

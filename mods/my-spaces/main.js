@@ -5,10 +5,11 @@
 // switch, right-click for its menu, drag to reorder. Click an agent to focus its pane.
 // A row whose terminal runs a web server (a process under it listens on a port and answers
 // HTTP) shows "3000 ↗": a click opens the server's address in the browser. This computer only.
+// A folder's fixed links come from a `.herdr-links.json` file in it or above it: "report ↗".
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, checking } from "herdr";
+import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, checking, home, readTextFile } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -199,11 +200,38 @@ function urlIn(text, port) {
   return best;
 }
 
-// Rows' servers, one entry per port, lowest port first.
+// A row's links: its servers ({ port, url }, lowest port first), then its folder's links ({ label, url }).
 function mergeApps(...lists) {
   const by = new Map();
-  for (const app of lists.flat()) if (!by.has(app.port)) by.set(app.port, app);
-  return [...by.values()].sort((a, b) => a.port - b.port);
+  for (const app of lists.flat()) {
+    const key = app.port ?? app.url;
+    if (!by.has(key)) by.set(key, app);
+  }
+  const all = [...by.values()];
+  return [...all.filter((a) => a.port).sort((a, b) => a.port - b.port), ...all.filter((a) => !a.port)];
+}
+
+// --- Links from a file (2026-12-02) ---
+
+// A folder's fixed links (a deployed report, staging), in a file the person writes:
+// `{ "report": "https://my-report.example.com" }` shows "report ↗". The mod looks in the terminal's
+// live folder, then each folder above it, up to the home folder: the nearest file wins (an empty
+// `{}` hides a parent's links). The global git ignore file (~/.gitignore) lists it.
+const LINKS_FILE = ".herdr-links.json";
+// How long a folder's answer (its file, or no file) is kept before the file is read again.
+const LINKS_TTL = 15000;
+
+// The file's text -> [{ label, url }]; only http(s) addresses. Invalid JSON: no links.
+function parseLinks(text) {
+  try {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== "object" || Array.isArray(data)) return [];
+    return Object.entries(data)
+      .filter(([, url]) => typeof url === "string" && /^https?:\/\//.test(url))
+      .map(([label, url]) => ({ label, url }));
+  } catch {
+    return [];
+  }
 }
 
 export default class Spaces extends View {
@@ -236,6 +264,9 @@ export default class Spaces extends View {
     this.pids = new Map(); // terminal -> its own process (from `hc get`)
     this.http = new Map(); // "pid:port" -> it answers HTTP
     this.urls = new Map(); // "terminal:pid:port" -> { url, found, tries }
+    // Links files: terminal -> [{ label, url }], and each folder's answer.
+    this.links = new Map();
+    this.linkFiles = new Map(); // JSON [machine, folder] -> { links: [...] | null (no file), at }
     if (!checking()) {
       this.scanPorts(cx);
       cx.timer.every(PORT_SCAN, (cx) => this.scanPorts(cx));
@@ -342,8 +373,9 @@ export default class Spaces extends View {
     this.scanning = true;
     cx.spawn(async (cx) => {
       try { await this.findPorts(); } catch {}
+      try { await this.findLinks(); } catch {}
       this.scanning = false;
-      const key = JSON.stringify([...this.ports]);
+      const key = JSON.stringify([[...this.ports], [...this.links]]);
       if (key !== this.portsKey) {
         this.portsKey = key;
         cx.notify();
@@ -401,6 +433,51 @@ export default class Spaces extends View {
     for (const k of this.http.keys()) if (!seenHttp.has(k)) this.http.delete(k);
     for (const k of this.urls.keys()) if (!seenUrls.has(k)) this.urls.delete(k);
     this.ports = ports;
+  }
+
+  // Each terminal's links file, from its live folder (a pane's, else the terminal's foreground
+  // program's). Remote terminals too: their files are read on their machine.
+  async findLinks() {
+    const now = Date.now();
+    for (const [k, v] of this.linkFiles) if (now - v.at > 4 * LINKS_TTL) this.linkFiles.delete(k);
+    const machineOf = new Map(spaces().flatMap((s) => (s.tabs ?? []).map((tab) => [tab.id, s.machine ?? null])));
+    const at = new Map(); // terminal -> [machine, folder]
+    for (const p of panes()) if (p.terminal && p.cwd) at.set(p.terminal, [machineOf.get(p.tab) ?? null, p.cwd]);
+    for (const t of terminals()) {
+      if (t.state !== "live" || at.has(t.address)) continue;
+      const folder = t.foreground?.cwd ?? t.cwd;
+      const cut = String(t.address).lastIndexOf("/");
+      if (folder) at.set(t.address, [cut > 0 ? t.address.slice(0, cut) : null, folder]);
+    }
+    const links = new Map();
+    for (const [address, [on, folder]] of at) {
+      const found = await this.linksFor(on, folder);
+      if (found.length) links.set(address, found);
+    }
+    this.links = links;
+  }
+
+  // The nearest links file from `folder` up: to the home folder here, to / on another machine.
+  async linksFor(on, folder) {
+    const top = on ? "/" : home();
+    let dir = folder.replace(/\/+$/, "") || "/";
+    for (;;) {
+      const found = await this.linksFile(on, dir);
+      if (found) return found;
+      if (dir === "/" || dir === top || (!on && !dir.startsWith(`${top}/`))) return [];
+      dir = dir.slice(0, dir.lastIndexOf("/")) || "/";
+    }
+  }
+
+  // One folder's file: its links, or null when it has none. Kept for LINKS_TTL.
+  async linksFile(on, dir) {
+    const key = JSON.stringify([on, dir]);
+    const known = this.linkFiles.get(key);
+    if (known && Date.now() - known.at < LINKS_TTL) return known.links;
+    const text = await readTextFile(`${dir === "/" ? "" : dir}/${LINKS_FILE}`, { on }).catch(() => null);
+    const links = text == null ? null : parseLinks(text);
+    this.linkFiles.set(key, { links, at: Date.now() });
+    return links;
   }
 
   // Asked once per process and port: any HTTP answer (even an error page) is a web server.
@@ -681,21 +758,32 @@ export default class Spaces extends View {
       const first = specs.find((s) => s.tabId === onTab);
       if (first) first.on = true;
     }
-    // Web servers: an agent's or sub-agent's own on its row. One in a pane without a row
-    // (a shell beside an agent, or any pane of a tab without agents) on its tab's first row.
+    // Web servers and links files: an agent's or sub-agent's own on its row. Those of a pane without
+    // a row (a shell beside an agent, or any pane of a tab without agents) on its tab's first row.
     const ports = this.ports ?? new Map();
+    const links = this.links ?? new Map();
+    const own = (address) => mergeApps(ports.get(address) ?? [], links.get(address) ?? []);
     const rowed = new Set(specs.map((s) => s.address).filter(Boolean));
     const firsts = new Set();
     for (const s of specs) {
-      s.apps = s.address ? ports.get(s.address) ?? [] : [];
+      s.apps = s.address ? own(s.address) : [];
       if (firsts.has(s.tabId)) continue;
       firsts.add(s.tabId);
       const others = (this.tabTerminals?.get(s.tabId) ?? []).filter((a) => !rowed.has(a));
-      s.apps = mergeApps(s.apps, ...others.map((a) => ports.get(a) ?? []));
+      s.apps = mergeApps(s.apps, ...others.map(own));
     }
     // A tab with an app server (puma, rails) hides its asset servers (Vite, webpack) on all its rows.
-    const withApp = new Set(specs.filter((s) => s.apps.some((a) => !a.asset)).map((s) => s.tabId));
+    const withApp = new Set(specs.filter((s) => s.apps.some((a) => a.port && !a.asset)).map((s) => s.tabId));
     for (const s of specs) if (withApp.has(s.tabId)) s.apps = s.apps.filter((a) => !a.asset);
+    // A folder's link shows once per tab, on its first row (two agents in one folder share it).
+    const linked = new Set();
+    for (const s of specs) s.apps = s.apps.filter((a) => {
+      if (a.port) return true;
+      const key = `${s.tabId} ${a.url}`;
+      if (linked.has(key)) return false;
+      linked.add(key);
+      return true;
+    });
     return specs.map((s) => this.agentRow(t, s, indent));
   }
 
@@ -724,9 +812,9 @@ export default class Spaces extends View {
         .child(h_flex().h(18).items_center()
           .child(div().mr(8).flex_none().child(programIcon(r.program, 14, r.on ? t.foreground : t.muted)))
           .child(div().flex_1().min_w(0).truncate().text_color(r.on ? t.foreground : t.muted).child(r.name))
-          // Its web servers (at most 2): "3000 ↗" opens the address in the browser.
-          .children((r.apps ?? []).slice(0, 2).map((app) => div()
-            .id(`app-${r.id}-${app.port}`)
+          // Its web servers, then its folder's links (at most 2): "3000 ↗" or "report ↗" opens the address in the browser.
+          .children((r.apps ?? []).slice(0, 2).map((app, i) => div()
+            .id(`app-${r.id}-${i}`)
             .ml(4)
             .px(4)
             .flex_none()
@@ -740,7 +828,7 @@ export default class Spaces extends View {
               cx.stop_propagation();
               cx.spawn(async () => { await exec("open", [app.url]); });
             })
-            .child(`${app.port} ↗`)))
+            .child(`${app.label ?? app.port} ↗`)))
           .when(Boolean(status), (el) => el.child(status)))
         // The branch under the name, lined up with the name's first letter.
         .when(Boolean(r.branch), (el) => el.child(h_flex().h(16).pl(22).gap(4).items_center().text_size(11).text_color(t.dim)

@@ -78,6 +78,14 @@ Source: `~/.config/herdr/config.toml`.
   - Row: an agent's or sub-agent's own servers on its row; servers in a pane without its own row
     (a shell beside an agent, or a tab without agents) on its tab's first row. At most 2 per row.
   - This computer only: remote terminals (`machine/t7`) are skipped (their localhost isn't this Mac's).
+- Links files (2026-12-02, person's request): `.herdr-links.json` = `{ "label": "https://..." }` in a project
+  folder. Rows of terminals in it or under it show `label ↗` after their ports (at most 2 chips per row).
+  - Found from the terminal's live folder up to the home folder (to / on another machine; remote files
+    are read there). The nearest file wins; `{}` hides a parent's links. Each folder's answer is kept 15 s.
+  - A link shows once per tab (its first row with it). Only http(s) values count; invalid JSON = no links.
+  - The person's global git ignore (`~/.gitignore`, set by `core.excludesfile`) lists `.herdr-links.json`.
+    The files are in the person's projects, never in this repo: their URLs can be internal.
+  - Fixed links only: the file doesn't change server detection.
 - Selected background on the row on screen, not on the space (2026-12-01, person's choice):
   the focused agent's row, or the shown tab's row, gets `t.selected`. When the focused pane isn't an agent
   (a shell or mod beside agents), the shown tab's first row gets it. The space row has no background:
