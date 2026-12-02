@@ -30,8 +30,6 @@
     "ctrl-alt-right": "pane.go:right",
     "ctrl-alt-up": "pane.go:up",
     "ctrl-alt-down": "pane.go:down",
-    "f2": "tab.rename",
-    "shift-f2": "space.rename",
     "cmd-/": "app.help",
     "cmd-shift-/": "app.help",
     "cmd-b": "layout.toggle:sidebar",
@@ -67,9 +65,9 @@
     "cmd-alt-shift-right": "pane.resize:right",
 
     "cmd-alt-n": "tab.new",
-    "cmd-alt-r": "tab.rename",
+    "cmd-alt-r": "space.rename",
 
-    "cmd-r": "space.rename",
+    "cmd-r": "tab.rename",
     "cmd-up": "my-spaces.prev",
     "cmd-down": "my-spaces.next",
 

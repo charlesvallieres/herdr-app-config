@@ -16,6 +16,8 @@ Source: `~/.config/herdr/config.toml`.
     `cmd-shift-w` = `mod.open:close-tab`, the same for the whole tab: it names every program running in it;
     on a space's last tab it says the space closes too and passes `confirmed: true` (one question, not two).
     Revert: `"cmd-shift-w": "tab.close"`. `cmd-alt-w` (was `pane.close`) is unbound (person's choice).
+  - `cmd-r` = `tab.rename`, `cmd-alt-r` = `space.rename` (2026-12-02, person's choice: they rename tabs
+    more often). `f2` and `shift-f2` are unbound.
   - `ctrl-1..9` keep the default (select space). The TUI prefix stays `ctrl-space`
     (macOS keeps `cmd-space` for Spotlight), written as chord sequences: `"ctrl-space h"`.
   - TUI `split_horizontal` (stacked) = `pane.split:down`. TUI `split_vertical` (side by side) = `pane.split:right`.

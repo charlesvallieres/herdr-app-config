@@ -107,8 +107,8 @@ Herdr applies the changes while it runs.
 |---|---|
 | `cmd-n` | New space |
 | `cmd-t`, `cmd-alt-n` | New tab |
-| `cmd-r`, `shift-f2` | Rename the space |
-| `f2`, `cmd-alt-r` | Rename the tab |
+| `cmd-r` | Rename the tab |
+| `cmd-alt-r` | Rename the space |
 | `ctrl-1` … `ctrl-9` | Go to space 1 to 9 |
 | `cmd-1` … `cmd-9` | Go to tab 1 to 9 |
 | `cmd-alt-]`, `cmd-alt-[` | Next or previous space |
