@@ -102,3 +102,27 @@ Both need a clone of the shipped `main` layout.
   `layouts/my-main.json`, their theme, `fonts/` and their 5 mods). Herdr's state and its own files stay out.
 - When you add a mod, layout or theme, add it to `.gitignore` too (`!/mods/<name>/`), or it isn't committed.
 - Keep personal details out of this file: no internal project names, paths with the user name, or tokens.
+
+### Commit and push without asking (2026-12-02, person's standing permission)
+
+The remote is `origin` (`github.com:charlesvallieres/herdr-app-config`, public), branch `main`.
+After each change to this setup (a tracked file, or a new mod, layout or theme added to `.gitignore`),
+commit and push. Do not ask first. Also update `README.md` when the change affects what it describes
+(keys, mods, layout, install steps).
+
+Before each push, read the staged diff (`git diff --cached`). Push only if it has none of these:
+
+- Personal details: real names (other than the GitHub owner in the URLs above), email addresses,
+  phone numbers, home or work addresses.
+- Paths with the user name (`/Users/<name>/...`): write `~/...`.
+- Work details: employer, coworkers, customers, internal project or repo names, branch names,
+  internal URLs, hostnames or machine names.
+- Secrets: tokens, API keys, passwords, private keys, SSH config, cookies.
+- Herdr state or files Herdr writes (`view.json`, `shared.json`, `telemetry/`, `data/`, `layouts/.state/`, ...).
+- Files that are not the person's to publish (Herdr's shipped mods and assets, third-party fonts or
+  sounds without a licence that allows it).
+
+If you find one, remove it from the change (rewrite the text or keep the file out). If you can't, or
+you aren't sure, don't push: ask the person. Never force-push, rewrite pushed history or change the
+repo's visibility. If the push fails because the remote moved, run `git pull --rebase`, then push again;
+ask if there is a conflict.
