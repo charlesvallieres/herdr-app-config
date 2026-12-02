@@ -1,0 +1,104 @@
+# Local setup notes
+
+## Migrated from the herdr TUI (2026-12-01)
+
+Source: `~/.config/herdr/config.toml`.
+
+- `keys.json` keeps the shipped defaults and adds the TUI keys, moved from Ctrl to Cmd.
+  - Arrows: `cmd-alt-arrows` and `ctrl-alt-arrows` = pane focus (person's choice; `cmd-alt-arrows`
+    were tab and agent prev/next), `cmd-alt-shift-arrows` = pane resize (replaces the default pane swap).
+  - `cmd-shift-enter` = split right (replaces the default zoom). Zoom is `ctrl-space z`.
+  - `cmd-left/right` stay line start/end in terminals (person's choice).
+  - `cmd-w` = close pane, `cmd-shift-w` = close tab (person's choice; the defaults are the reverse).
+    Since 2026-12-01 `cmd-w` = `mod.open:close-pane` (person's request): a shell at its prompt or a mod pane
+    closes at once; any other program (Claude, nvim, a server) gets Herdr's `confirm` dialog first
+    (Enter = close, Esc = keep). Test: `panes()` `program.shell`. Revert: `"cmd-w": "pane.close"`.
+    `cmd-shift-w` = `mod.open:close-tab`, the same for the whole tab: it names every program running in it;
+    on a space's last tab it says the space closes too and passes `confirmed: true` (one question, not two).
+    Revert: `"cmd-shift-w": "tab.close"`. `cmd-alt-w` (was `pane.close`) is unbound (person's choice).
+  - `ctrl-1..9` keep the default (select space). The TUI prefix stays `ctrl-space`
+    (macOS keeps `cmd-space` for Spotlight), written as chord sequences: `"ctrl-space h"`.
+  - TUI `split_horizontal` (stacked) = `pane.split:down`. TUI `split_vertical` (side by side) = `pane.split:right`.
+- `mods/lazygit-popup/` replaces the TUI `[[keys.command]]` popup (`cmd-alt-g` and `cmd-shift-g`, 80% × 80%).
+  It starts lazygit in the focused pane's folder. Press the key again to close it.
+  Keyboard focus (fixed 2026-12-01): the mod closes its own 1×1 launcher popup before it opens the
+  dialog. Closing a popup gives the keyboard back to the pane under it, so the old order
+  (open the dialog, then close the launcher) left the keyboard on that pane.
+  Check with `focused()` in a mod (`terminal` = the lazygit address, `pane` = null);
+  `herdr-app status` `focused_pane` doesn't count overlays.
+- `cmd-g` = toggle the Changes panel (2026-12-01, person's choice; `cmd-shift-g` went to lazygit).
+  `mods/changes-toggle/` does it (`mod.open:changes-toggle`).
+  It is an invisible 1×1 popup that does what the tab bar's Changes button does and closes itself.
+  A key runs one command, and showing Changes takes two (`layout.select` panel-body, `layout.show` panel).
+- `themes/winter-is-coming-dark-blue.json` is the Ghostty palette. The TUI used `theme = "terminal"`.
+- `settings.json`, copied from Ghostty or the TUI:
+  - `colors.accent` = ANSI blue of that palette (TUI `ui.accent = "blue"`).
+  - `option_as_alt = "left"` (Ghostty `macos-option-as-alt = left`; keyboard: Canadian CSA).
+  - `minimum_contrast = 3` (Ghostty `minimum-contrast = 3`). Claude Code uses its `light` theme,
+    and without this setting some of its text is dark on dark.
+
+## Layout `my-main` and mod `my-spaces` (2026-12-01)
+
+- `layouts/my-main.json` = clone of the shipped `main`. Changes: the `spaces` block uses `my-spaces`,
+  and the `agents` block is removed (2026-12-01).
+- `mods/my-spaces/` = clone of the shipped `spaces`. Each space row shows only its name:
+  no repo, branch or ahead/behind (person's choice: tabs in one space use different branches).
+  It still reads git to nest worktree spaces under their main checkout.
+- Agents under each space (2026-12-01, person's choice, inspired by petekp's Coordinator layout):
+  `my-spaces` draws each space's agents under its row, with tree lines, program icon, name and status
+  (spinner = working, "Needs you" pill = blocked, dot = done, nothing = idle). Sub-agents nest under their parent.
+  Click = `pane.focus` (a sub-agent without a pane opens in a peek).
+  Under the name: the git branch of the agent's pane (`panes()[i].branch`, no git run by the mod),
+  in 11px `dim` with the `git-branch` icon. Rows with a branch are 42px, rows without stay 26px. The naming and tree code is copied from the shipped `agents` mod.
+  - `my-spaces` calls `setAgentOrder` (space order, then each space's agents): `cmd-]` / `cmd-[` follow it.
+    Don't put the `agents` block back in `my-main` without removing that call: both mods would set the order.
+  - It also draws the rail's » (expand) button, which the `agents` mod drew before.
+  - Not carried over from the `agents` mod: the Pinned group, the pin button, time since the last change, folding and the sort menu.
+- Tabs under each space too (2026-12-01, person's request): rows go in tab order. A tab with agents shows
+  its agents; a tab with no agent shows one row: icon and branch of its focused terminal (else its first pane),
+  name = the tab's name if someone named it, else the pane's name, else the program's ("zsh", "jump").
+  No status. Bright while it is the tab on screen. Click = `space.select` then `tab.select`.
+  Backup from before this change: `backups/my-spaces-main.js.before-tabs-2026-12-01`
+  (to revert: copy it over `mods/my-spaces/main.js`).
+- Selected background on the row on screen, not on the space (2026-12-01, person's choice):
+  the focused agent's row, or the shown tab's row, gets `t.selected`. When the focused pane isn't an agent
+  (a shell or mod beside agents), the shown tab's first row gets it. The space row has no background:
+  the active space's name is `foreground`, the others are `muted`. Code: `agentRows` and `row` in `mods/my-spaces/main.js`.
+- No "Spaces" header row (2026-12-01, person's choice): `SHOW_HEADER = false` near the top of
+  `mods/my-spaces/main.js`; set it to `true` to bring the row back. Its + button went with it: `cmd-n` = new space.
+- `cmd-up` / `cmd-down` = the row above / below under the spaces (2026-12-01, person's choice; were
+  `space.prev` / `space.next`). keys.json sends `my-spaces.prev` / `my-spaces.next`, and the mod's
+  `nextCommand()` loop moves to that row and wraps around: agents and kept sub-agents (`pane.focus`), tabs without
+  agents (`space.select` + `tab.select`). Sub-agents without a pane are skipped. It starts from the focused agent,
+  else the shown tab's first row. With the sidebar hidden (`cmd-b`), the keys do nothing (mod keys reach shown copies only).
+  Backup from before: `backups/my-spaces-main.js.before-nav-2026-12-01`.
+- Tab bar hidden (2026-12-01, person's trial; they may revert): the sidebar lists the tabs now.
+  Hidden by `layout.hide {id: "tabs"}`, so it is a click in `layouts/.state/`, not in `my-main.json`.
+  `cmd-shift-b` = `layout.toggle:tabs` shows or hides it again.
+  Without it: no window drag above the panes (the sidebar's top row still drags), no + menu
+  (`cmd-t` = new tab), no Files/Changes buttons (`cmd-g` = Changes).
+- Clones never get Herdr updates. After a Herdr update, compare `mods/spaces/main.js` and
+  `layouts/main.json` with the clones if something looks out of date.
+- Projects use worktrees (`~/Projects/<project>/main`, `.../<branch>`), so the person names
+  spaces after the project rather than relying on Herdr's repo-folder name.
+
+## Font: Iosevka Fixed Extended (2026-12-01)
+
+- `settings.json` `font` and `ui_font` = `Iosevka Fixed Extended` (Ghostty uses `Iosevka Fixed Medium Extended`).
+- Herdr finds a font only by its typographic family name and can't pick a width.
+  The installed `.ttc` files put all widths in the family `Iosevka Fixed`, so that name gives the normal width.
+  Ghostty's name, the legacy name and the PostScript names all fall back to JetBrains Mono.
+- Fix: `fonts/` holds renamed copies of the Extended faces (Medium, Bold, both italics) with their own
+  family `Iosevka Fixed Extended`. `fonts/make-iosevka-fixed-extended.py` rebuilds them from
+  `~/Library/Fonts/Iosevka-{Medium,Bold}.ttc` (needs fontTools). Run it again after an Iosevka update.
+
+Not migrated: `pane_gaps = false` and `ui.toast.delivery = "terminal"`.
+Both need a clone of the shipped `main` layout.
+
+## Git (2026-12-02)
+
+- The person pushes this folder to a public GitHub repo. `.gitignore` is an allowlist: it ignores
+  everything, then allows only the person's own files (`keys.json`, `settings.json`, `AGENTS.local.md`,
+  `layouts/my-main.json`, their theme, `fonts/` and their 5 mods). Herdr's state and its own files stay out.
+- When you add a mod, layout or theme, add it to `.gitignore` too (`!/mods/<name>/`), or it isn't committed.
+- Keep personal details out of this file: no internal project names, paths with the user name, or tokens.

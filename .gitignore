@@ -1,0 +1,25 @@
+# Ignore everything, then allow only the files that are mine.
+# Herdr writes its state (view, window, shared, telemetry, data) and rewrites
+# its own files (AGENTS.md, *.d.ts, frame/, icons/, shipped layouts and mods) on every start.
+/*
+!/.gitignore
+!/README.md
+!/AGENTS.local.md
+!/keys.json
+!/settings.json
+!/layouts/
+/layouts/*
+!/layouts/my-main.json
+!/themes/
+/themes/*
+!/themes/winter-is-coming-dark-blue.json
+!/mods/
+/mods/*
+!/mods/my-spaces/
+!/mods/close-pane/
+!/mods/close-tab/
+!/mods/changes-toggle/
+!/mods/lazygit-popup/
+!/fonts/
+jsconfig.json
+*.d.ts
