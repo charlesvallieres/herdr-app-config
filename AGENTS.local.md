@@ -108,6 +108,37 @@ Source: `~/.config/herdr/config.toml`.
 - Projects use worktrees (`~/Projects/<project>/main`, `.../<branch>`), so the person names
   spaces after the project rather than relying on Herdr's repo-folder name.
 
+## Tasks (2026-12-02, person's request)
+
+A task list for the person and their agents. Herdr is only the UI.
+
+- The logic is the `tasks` CLI, a separate project: `~/Projects/herdr-tasks` (Bun + `bun:sqlite`, local git, no remote).
+  `install.sh` links `~/.local/bin/tasks` and the Claude Code skill `~/.claude/skills/tasks`. Its `CLAUDE.md` lists
+  what the mods depend on (`ls --json` fields, `where --json`, `--by`, `start --terminal`, the status names).
+- Data: `~/.local/share/herdr-tasks/` (`db/tasks.db`, `signal/changed`). Never in iCloud: sync damages SQLite.
+- `mods/tasks/`: one mod, `props.view` = `sidebar` (block `tasks-side` under `spaces` in `sidebar-lists`), `panel`
+  (child `tasks` of the `panel-body` stack) or `menu` (a task's right-click popup, `props.id`).
+  - `store.js`: every change runs `tasks --json --by person ...`. Reload: `watchFolder` on the `signal/` folder
+    (from `tasks where --json`), never `db/` (a read changes `-wal`/`-shm`, so each read would start the next).
+    A 30 s reload while the window shows is the safety net.
+  - The live agent state is not stored: rows read `agents()` / `terminals()` by the task's `assignee` (terminal address).
+  - Selected task: `shared("tasks.selected")`, the same for both views. A sidebar click also shows the panel.
+  - `allowPanel()` adds `"tasks"` to shared `"workspace.panels"`. The shipped `tabs` mod remembers the right panel per
+    space only for names in that list; without it, a space switch closes the Tasks panel.
+  - The menu closes itself before it opens a dialog (keyboard focus, as in the lazygit note), but after a CLI call
+    (closing a copy cancels its pending calls).
+- `mods/task-start/`: the start dialog (`props.id`). Space chips (local spaces only: a remote agent can't reach this
+  computer's CLI; "New space “name”" when the task's space is closed), agent chips (`knownAgents()`), the first message
+  in a `Textarea`. Start = `exec("herdr-app", ["do", "tab.new", json])` (gives `{terminal}`; `run()` returns null),
+  then `tasks start <id> --terminal <t>`. `cmd-enter` starts, Esc cancels.
+- `mods/tasks-toggle/`: `cmd-shift-t` (`mod.open:tasks-toggle`), a copy of `changes-toggle` for the stack child `tasks`.
+- Palette (`mods/tasks/mod.json`): "Tasks: open the panel", "Tasks: open the assistant" (`tab.new` with `claude`).
+- Trap when you make a mod: write `mod.json` (with `"place": "none"`) before `main.js`. Herdr docks a new folder into the
+  shown layout the first time it sees it; without `mod.json` yet, it docked `tasks` and `task-start` as root blocks of
+  `my-main.json` (removed by hand).
+- Tested end to end (2026-12-02): a test agent started from the start path wrote `tasks note` and `tasks review`, and the
+  sidebar and panel showed it live.
+
 ## Font: Iosevka Fixed Extended (2026-12-01)
 
 - `settings.json` `font` and `ui_font` = `Iosevka Fixed Extended` (Ghostty uses `Iosevka Fixed Medium Extended`).
@@ -125,7 +156,7 @@ Both need a clone of the shipped `main` layout.
 
 - The person pushes this folder to a public GitHub repo. `.gitignore` is an allowlist: it ignores
   everything, then allows only the person's own files (`keys.json`, `settings.json`, `AGENTS.local.md`,
-  `layouts/my-main.json`, their theme, `fonts/` and their 5 mods). Herdr's state and its own files stay out.
+  `layouts/my-main.json`, their theme, `fonts/` and their mods). Herdr's state and its own files stay out.
 - When you add a mod, layout or theme, add it to `.gitignore` too (`!/mods/<name>/`), or it isn't committed.
 - Keep personal details out of this file: no internal project names, paths with the user name, or tokens.
 

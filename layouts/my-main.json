@@ -35,8 +35,26 @@
                 "weight": 1
               },
               "min": 90
+            },
+            {
+              "id": "tasks-side",
+              "type": "block",
+              "content": {
+                "mod": "tasks",
+                "props": {
+                  "view": "sidebar"
+                }
+              },
+              "size": {
+                "px": 300
+              },
+              "min": 90
             }
-          ]
+          ],
+          "divider": {
+            "width": 1,
+            "color": "border"
+          }
         },
         {
           "id": "sidebar-footer",
@@ -128,6 +146,16 @@
                       "type": "block",
                       "content": {
                         "mod": "changes"
+                      }
+                    },
+                    {
+                      "id": "tasks",
+                      "type": "block",
+                      "content": {
+                        "mod": "tasks",
+                        "props": {
+                          "view": "panel"
+                        }
                       }
                     }
                   ],

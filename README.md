@@ -45,6 +45,27 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
 - There is no separate agents list.
 - The tab bar is hidden (`cmd-shift-b` shows it). Use `cmd-t` for a new tab and `cmd-g` for the Changes panel.
 
+### Tasks
+
+One task list for you and your agents. The `tasks` CLI keeps it (a separate project:
+`herdr-tasks`, Bun + SQLite). Herdr only shows it, and refreshes about 1 second after each change.
+
+- **Sidebar, under the spaces:** the open tasks of the shown space first, then the other spaces,
+  then the tasks closed in the last 7 days (folded).
+  - The box at the start of a row shows the status: to do (empty), doing, review (finished, waiting for you),
+    done (✓), dropped (–). A click on it marks the task done, or reopens it.
+  - At the end of the row: the live status of the task's agent (spinner, "Needs you", done dot).
+  - `+` adds a task to the shown space. Hover a task and click ▶ to start an agent for it.
+  - A click opens the task in the Tasks panel. A right-click opens a menu (start, go to the agent, change the status).
+- **Tasks panel** (`cmd-shift-t`, in the place of Changes): the list (this space or all), the selected task
+  (status, agent and "Go to agent", description, history and notes, Edit, Delete) and a "New task" field.
+- **Start an agent (▶):** a dialog shows the space (default: the task's space), the agent and the first message.
+  You can change all three. The agent starts in a new tab of that space, and the task becomes "doing", assigned to it.
+  The agent reports with `tasks note` and `tasks review`. You set Done.
+- **Agents:** a Claude Code skill (`tasks`) teaches them the CLI. Any agent can add and update tasks.
+  The palette has "Tasks: open the assistant", a Claude Code tab to plan tasks with you.
+- Spaces on other machines are not offered: an agent there cannot reach the CLI on this computer.
+
 ### Mods
 
 | Mod | What it does |
@@ -54,6 +75,9 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
 | `close-tab` | `cmd-shift-w`: the same for the whole tab. The question names each running program. |
 | `changes-toggle` | `cmd-g` shows or hides the Changes panel. |
 | `lazygit-popup` | `cmd-shift-g` opens lazygit in the focused pane's folder, in a dialog (80% × 80%). Press the key again, or quit lazygit, to close it. |
+| `tasks` | The task list in the sidebar (`props.view: "sidebar"`), the Tasks panel (`"panel"`) and a task's right-click menu (`"menu"`). |
+| `task-start` | The dialog that starts an agent for a task. |
+| `tasks-toggle` | `cmd-shift-t` shows or hides the Tasks panel. |
 
 ### Look
 
@@ -64,6 +88,9 @@ a minimum text contrast of 3 and Left Option as Alt.
 
 - Herdr 0.1.18 or later, on macOS (Apple Silicon).
 - [lazygit](https://github.com/jesseduffield/lazygit), for the lazygit popup: `brew install lazygit`.
+- The `tasks` CLI (the `herdr-tasks` project, needs [Bun](https://bun.sh)), for the tasks.
+  Its `install.sh` links `~/.local/bin/tasks` and the Claude Code skill. Without it, the tasks block
+  says that the CLI is missing; the rest of the setup works.
 
 You do not install the font. Herdr loads the `.ttf` files in `fonts/` when it starts.
 
@@ -168,6 +195,7 @@ Press `ctrl-space`, then the key.
 | Key | Action |
 |---|---|
 | `cmd-g` | Show or hide the Changes panel |
+| `cmd-shift-t` | Show or hide the Tasks panel |
 | `cmd-shift-g`, `cmd-alt-g` | Open or close lazygit |
 | `cmd-b` | Show or hide the sidebar |
 | `cmd-shift-b` | Show or hide the tab bar |
@@ -197,7 +225,7 @@ Press `ctrl-space`, then the key.
 | `keys.json` | All the keys |
 | `settings.json` | Theme, colors, font, zoom and keyboard settings |
 | `layouts/my-main.json` | The layout |
-| `mods/` | The 5 mods above |
+| `mods/` | The 8 mods above |
 | `themes/winter-is-coming-dark-blue.json` | The color theme |
 | `fonts/` | Iosevka Fixed Extended and the script that makes it |
 | `AGENTS.local.md` | Notes for coding agents (Claude Code, ...) that change this setup |

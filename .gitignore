@@ -20,6 +20,9 @@
 !/mods/close-tab/
 !/mods/changes-toggle/
 !/mods/lazygit-popup/
+!/mods/tasks/
+!/mods/task-start/
+!/mods/tasks-toggle/
 !/fonts/
 jsconfig.json
 *.d.ts
