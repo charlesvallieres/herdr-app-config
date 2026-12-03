@@ -60,6 +60,8 @@ One task list for you and your agents. The `tasks` CLI keeps it (a separate proj
     A right-click opens a menu (start, go to the agent, change the status).
   - The panel button in the header shows or hides the Tasks panel, as `cmd-shift-t` does.
     It has the accent color while the panel shows Tasks.
+  - A click on "Tasks" in the header (or `cmd-alt-t`) folds the section to its header line.
+    Click again to unfold it at its last height. You can also drag the line above it.
 - **Tasks panel** (`cmd-shift-t`, in the place of Changes): the list (this space or all), the selected task
   (status, agent and "Go to agent", description, history and notes, Edit, Delete) and a "New task" field.
 - **Start an agent (▶):** a dialog shows the space (default: the task's space), the agent and the first message.
@@ -199,6 +201,7 @@ Press `ctrl-space`, then the key.
 |---|---|
 | `cmd-g` | Show or hide the Changes panel |
 | `cmd-shift-t` | Show or hide the Tasks panel |
+| `cmd-alt-t` | Fold or unfold the Tasks section in the sidebar |
 | `cmd-shift-g`, `cmd-alt-g` | Open or close lazygit |
 | `cmd-b` | Show or hide the sidebar |
 | `cmd-shift-b` | Show or hide the tab bar |

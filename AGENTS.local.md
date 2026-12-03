@@ -122,6 +122,10 @@ A task list for the person and their agents. Herdr is only the UI.
     (from `tasks where --json`), never `db/` (a read changes `-wal`/`-shm`, so each read would start the next).
     A 30 s reload while the window shows is the safety net.
   - The live agent state is not stored: rows read `agents()` / `terminals()` by the task's `assignee` (terminal address).
+  - Sidebar fold (person's request): a click on the header's "Tasks" or `cmd-alt-t` (keys.json `tasks.fold`, read by the
+    sidebar copy's `nextCommand()`) resizes `tasks-side` to 31 px, its layout `min`. Folded = the block is 31 px or less,
+    so a drag down folds it too. The unfolded height is in `localStorage` `openPx` (default 300).
+    No count next to "Tasks" in the header (person's choice).
   - Selected task: `shared("tasks.selected")`, the same for both views. A sidebar click also shows the panel.
   - `allowPanel()` adds `"tasks"` to shared `"workspace.panels"`. The shipped `tabs` mod remembers the right panel per
     space only for names in that list; without it, a space switch closes the Tasks panel.

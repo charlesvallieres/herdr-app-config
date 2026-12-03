@@ -78,6 +78,7 @@
     "cmd-shift-g": "mod.open:lazygit-popup",
     "cmd-g": "mod.open:changes-toggle",
     "cmd-shift-t": "mod.open:tasks-toggle",
+    "cmd-alt-t": "tasks.fold",
 
     "ctrl-space 1": "tab.select:1",
     "ctrl-space 2": "tab.select:2",

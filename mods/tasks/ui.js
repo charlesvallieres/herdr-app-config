@@ -17,6 +17,12 @@ export function find(node, id) {
 // The sidebar's rail goes by its width (as in my-spaces).
 export const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
+// The sidebar's Tasks section folds to its header line: its block `tasks-side` gets SIDE_HEADER px
+// (the layout's `min` for it is the same). Folded = the block is that small, also after a drag.
+export const SIDE_HEADER = 31;
+export const sidePx = () => find(layout(), "tasks-side")?.size?.px ?? null;
+export const sideFolded = () => (sidePx() ?? Infinity) <= SIDE_HEADER + 1;
+
 // The shipped tabs mod remembers the right panel per space, but only for names in this list.
 // Without "tasks" in it, a space switch would close the Tasks panel.
 export function allowPanel() {

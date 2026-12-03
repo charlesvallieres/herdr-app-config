@@ -7,12 +7,14 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, TextView, Scrollbar } from "gpui-base";
-import { checking, closeOverlay, props, run, setShared, shared, spaces, theme } from "herdr";
+import { checking, closeOverlay, nextCommand, props, run, setShared, shared, spaces, theme } from "herdr";
 import { TaskList, OPEN, tasks } from "./store.js";
 import {
   agentIndex, agentMark, ago, allowPanel, goToAgent, groupHeader, groups, narrow, openMenu, openStart,
-  panelShown, programIcon, showPanel, STATUS_LABEL, statusColor, taskRow, togglePanel, who,
+  panelShown, programIcon, showPanel, SIDE_HEADER, sideFolded, sidePx, STATUS_LABEL, statusColor, taskRow, togglePanel, who,
 } from "./ui.js";
+
+const SIDE_OPEN = 300; // the unfolded height when none is remembered
 
 const STATUSES = ["todo", "doing", "review", "done", "dropped"];
 const here = () => spaces().find((s) => s.active)?.name ?? null;
@@ -48,6 +50,27 @@ export default class Tasks extends View {
       this.body = TextareaState.new({ placeholder: "Description (Markdown)", rows: 8 });
       this.title.on("submit", (_e, cx) => this.save(cx));
       this.deleting = null;
+    }
+
+    // cmd-alt-t (keys.json "tasks.fold") folds or unfolds the sidebar section.
+    // Keys reach a shown copy only: with the sidebar hidden, it does nothing.
+    if (this.view === "sidebar" && !checking()) cx.spawn(async () => {
+      for (;;) {
+        const c = String(await nextCommand());
+        if (c.endsWith("fold")) this.foldSide();
+      }
+    });
+  }
+
+  // Fold: remember the height, then shrink the block to the header. Unfold: give the height back.
+  foldSide() {
+    if (sideFolded()) {
+      const px = Number(localStorage.getItem("openPx"));
+      run("layout.resize", { id: "tasks-side", px: px > SIDE_HEADER + 40 ? px : SIDE_OPEN });
+    } else {
+      const px = sidePx();
+      if (px > SIDE_HEADER + 40) localStorage.setItem("openPx", String(px));
+      run("layout.resize", { id: "tasks-side", px: SIDE_HEADER });
     }
   }
 
@@ -136,14 +159,18 @@ export default class Tasks extends View {
           .text_color(t.muted).hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(`${open.length} open tasks`)
           .on_click(() => togglePanel()).child(String(open.length)));
     }
-    const msg = this.message(t), shown = panelShown();
+    const msg = this.message(t), shown = panelShown(), folded = sideFolded();
     return v_flex().id("tasks-sidebar").size_full().min_h(0).bg(t.chrome).text_size(13).track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.adding) { this.adding = false; this.input.set_value(""); this.input.blur(); cx.stop_propagation(); cx.notify(); }
       })
-      .child(h_flex().h(31).flex_none().pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
-        .child(h_flex().gap(6).items_center().child("Tasks")
-          .when(open.length > 0, (el) => el.child(div().text_color(t.dim).child(String(open.length)))))
+      .child(h_flex().h(SIDE_HEADER).flex_none().pl(10).pr(10).gap(6).items_center().justify_between().text_size(11.5).text_color(t.dim)
+        // The header's left part folds or unfolds the section (also cmd-alt-t).
+        .child(h_flex().id("tasks-fold").flex_1().h_full().gap(6).items_center().cursor_pointer()
+          .hover((s) => s.text_color(t.foreground)).tooltip(folded ? "Show the tasks (⌘⌥T)" : "Fold the tasks (⌘⌥T)")
+          .on_click(() => this.foldSide())
+          .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none())
+          .child("Tasks"))
         .child(h_flex().gap(2)
           .child(div().id("tasks-open-panel").size(26).flex_none().flex().items_center().justify_center().rounded(6)
             .when(shown, (el) => el.text_color(t.accent))
@@ -152,15 +179,16 @@ export default class Tasks extends View {
             .on_click(() => togglePanel()).child(svg("mods/workspace-chrome/panel-right.svg").size(14)))
           .child(div().id("tasks-new").size(26).flex_none().flex().items_center().justify_center().rounded(6)
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(`New task in ${here() ?? "no space"}`)
-            .on_click((_e, cx) => { this.adding = true; this.input.focus(); cx.notify(); })
+            .on_click((_e, cx) => { if (folded) this.foldSide(); this.adding = true; this.input.focus(); cx.notify(); })
             .child(svg("mods/workspace-chrome/plus.svg").size(14)))))
-      .when(this.adding, (el) => el.child(div().flex_none().px(10).pb(6)
+      // Folded: the header only.
+      .when(!folded && this.adding, (el) => el.child(div().flex_none().px(10).pb(6)
         .child(div().id("tasks-new-field").h(30).px(8).flex().items_center().rounded(7).bg(t.background).border_1()
           .border_color(this.typing ? t.accent : t.border).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .child(Input.new(this.input).w_full().h_full().text_size(12).text_color(t.foreground)))))
-      .child(v_flex().id("tasks-sidebar-list").flex_1().min_h(0).px(8).pb(10).overflow_y_scrollbar()
+      .when(!folded, (el) => el.child(v_flex().id("tasks-sidebar-list").flex_1().min_h(0).px(8).pb(10).overflow_y_scrollbar()
         .when(Boolean(msg), (el) => el.child(msg))
-        .when(!msg, (el) => el.children(this.listRows(t, agentOf))));
+        .when(!msg, (el) => el.children(this.listRows(t, agentOf)))));
   }
 
   // ---- Panel ----
