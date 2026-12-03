@@ -90,6 +90,11 @@ Source: `~/.config/herdr/config.toml`.
   the focused agent's row, or the shown tab's row, gets `t.selected`. When the focused pane isn't an agent
   (a shell or mod beside agents), the shown tab's first row gets it. The space row has no background:
   the active space's name is `foreground`, the others are `muted`. Code: `agentRows` and `row` in `mods/my-spaces/main.js`.
+- Quiet spaces compact (2026-12-02, person's request): a space with one tab of one pane, a shell at its prompt
+  (`program.shell`, not `agent`, pane status not `working`), no agent row and no web server on that terminal shows
+  its space row only. An agent or a program in front of the shell opens it again. Compact + active: the space row
+  gets `t.selected`, and the folder's links (`.herdr-links.json`) show on it. Code: `this.quiet` at the end of
+  `spaceAgents`, `compact` in `row`, chips in `appChips`.
 - No "Spaces" header row (2026-12-01, person's choice): `SHOW_HEADER = false` near the top of
   `mods/my-spaces/main.js`; set it to `true` to bring the row back. Its + button went with it: `cmd-n` = new space.
 - `cmd-up` / `cmd-down` = the row above / below under the spaces (2026-12-01, person's choice; were

@@ -15,6 +15,9 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
   - A tab with agents shows each agent: program icon, name, git branch and status.
     Sub-agents show under their parent.
   - A tab without agents shows one row: the program and git branch of its focused terminal.
+- A quiet space shows only its space row: one tab with one pane, a shell at its prompt, no agent
+  and no web server. When an agent or a program starts there, its tree opens again.
+  The space row then has the selected background, and the folder's links.
 - Agent status:
   - **Working:** a spinner.
   - **Blocked:** a "Needs you" pill.

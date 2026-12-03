@@ -77,6 +77,28 @@ function subTree(all, addr, lead = []) {
   });
 }
 
+// A row's web servers, then its folder's links (at most 2): "3000 ↗" or "report ↗" opens the address in the browser.
+function appChips(t, id, apps) {
+  return (apps ?? []).slice(0, 2).map((app, i) => div()
+    .id(`app-${id}-${i}`)
+    .ml(4)
+    .px(4)
+    .flex_none()
+    .rounded(4)
+    .text_size(11.5)
+    .text_color(t.accent)
+    .cursor_pointer()
+    .hover((s) => s.bg(t.hover))
+    .tooltip(app.url)
+    // The space row acts on mouse up (it can be dragged): stop the press too.
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      cx.spawn(async () => { await exec("open", [app.url]); });
+    })
+    .child(`${app.label ?? app.port} ↗`));
+}
+
 // The agent's icon from the app's program table: a one-color glyph or a picture.
 function programIcon(p, size, color) {
   if (!p?.icon) return svg("mods/workspace-chrome/terminal.svg").size(size).flex_none().text_color(color);
@@ -707,6 +729,17 @@ export default class Spaces extends View {
       for (const r of rows) count[r.name] = (count[r.name] ?? 0) + 1;
       for (const r of rows) if (count[r.name] > 1) r.name = `${r.name} · tab ${tabs.get(r.tabId)?.n ?? "?"}`;
     }
+    // Quiet spaces show their space row only: one tab, one pane, a shell at its prompt, no agent.
+    // A program in front of the shell or an agent opens the space again (row() also checks web servers).
+    const paneCount = new Map();
+    for (const p of ps) paneCount.set(p.tab, (paneCount.get(p.tab) ?? 0) + 1);
+    this.quiet = new Map(); // space id -> its shell's terminal
+    for (const s of spaces()) {
+      const tabList = s.tabs ?? [], rows = by.get(s.id) ?? [];
+      if (tabList.length !== 1 || paneCount.get(tabList[0].id) !== 1 || rows.length !== 1 || !rows[0].tab) continue;
+      const p = rows[0].lead;
+      if (p?.terminal && p.program?.shell && !p.program?.agent && p.status !== "working") this.quiet.set(s.id, p.terminal);
+    }
     return by;
   }
 
@@ -812,23 +845,7 @@ export default class Spaces extends View {
         .child(h_flex().h(18).items_center()
           .child(div().mr(8).flex_none().child(programIcon(r.program, 14, r.on ? t.foreground : t.muted)))
           .child(div().flex_1().min_w(0).truncate().text_color(r.on ? t.foreground : t.muted).child(r.name))
-          // Its web servers, then its folder's links (at most 2): "3000 ↗" or "report ↗" opens the address in the browser.
-          .children((r.apps ?? []).slice(0, 2).map((app, i) => div()
-            .id(`app-${r.id}-${i}`)
-            .ml(4)
-            .px(4)
-            .flex_none()
-            .rounded(4)
-            .text_size(11.5)
-            .text_color(t.accent)
-            .cursor_pointer()
-            .hover((s) => s.bg(t.hover))
-            .tooltip(app.url)
-            .on_click((_e, cx) => {
-              cx.stop_propagation();
-              cx.spawn(async () => { await exec("open", [app.url]); });
-            })
-            .child(`${app.label ?? app.port} ↗`)))
+          .children(appChips(t, r.id, r.apps))
           .when(Boolean(status), (el) => el.child(status)))
         // The branch under the name, lined up with the name's first letter.
         .when(Boolean(r.branch), (el) => el.child(h_flex().h(16).pl(22).gap(4).items_center().text_size(11).text_color(t.dim)
@@ -972,6 +989,11 @@ export default class Spaces extends View {
 
   row({ w, i, g, tree }, t) {
     const on = w.active;
+    // A quiet space (see spaceAgents) without a web server is its space row only. That row is then
+    // the row on screen, with the selected background, and it shows the folder's links.
+    const quiet = this.quiet?.get(w.id);
+    const compact = Boolean(quiet) && !(this.ports?.get(quiet)?.length);
+    const links = compact ? this.links?.get(quiet) ?? [] : [];
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
@@ -983,9 +1005,10 @@ export default class Spaces extends View {
       .flex_none()
       .justify_center()
       .rounded(8)
-      // The selected background is on the row on screen (a tab or agent under it);
-      // the active space has only bright text, the others are muted.
-      .hover((s) => s.bg(t.hover))
+      // The selected background is on the row on screen (a tab or agent under it, or this row
+      // when compact); the active space has only bright text, the others are muted.
+      .when(compact && on, (el) => el.bg(t.selected))
+      .when(!(compact && on), (el) => el.hover((s) => s.bg(t.hover)))
       .on_mouse_down("left", () => {
         this.pressed = w.id;
         this.over = w.id;
@@ -998,7 +1021,8 @@ export default class Spaces extends View {
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
           // Name only: no repo, branch or ahead/behind (tabs in a space use different branches).
-          .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(w.name)),
+          .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(w.name))
+          .children(appChips(t, `space-${w.id}`, links)),
       );
     // The space row and its agents move together: a drag starts on the space row,
     // and drops anywhere on a group (the line marks the whole group's edge).
@@ -1032,7 +1056,7 @@ export default class Spaces extends View {
         cx.notify();
       })
       .child(head)
-      .children(this.agentRows(w, tree, t));
+      .when(!compact, (el) => el.children(this.agentRows(w, tree, t)));
   }
 
   compact({ w, i }, t) {
