@@ -92,6 +92,27 @@ One task list for you and your agents. The `tasks` CLI keeps it (a separate proj
 `settings.json` sets the theme, the accent color (`#00bff9`), the font, a zoom of 1.2,
 a minimum text contrast of 3 and Left Option as Alt.
 
+### Agent skill
+
+`skills/herdr/SKILL.md` is a Claude Code skill for agents that run in Herdr. It tells them how to find
+their space and tab, find other agents, and send a message to another agent with who sent it and how to reply.
+It points to the full manuals, `hc --skill` and `herdr-app --skill`.
+
+To use it, link it and tell Claude Code when to use it:
+
+```sh
+ln -s ~/.config/herdr-app/skills/herdr ~/.claude/skills/herdr
+```
+
+```markdown
+# Herdr
+
+If `$HC_TERMINAL_ID` is set, you run in a Herdr terminal. Use the `herdr` skill before you
+find, start or send a message to another agent, or change the Herdr window.
+```
+
+Put the second part in `~/.claude/CLAUDE.md`.
+
 ## Requirements
 
 - Herdr 0.1.18 or later, on macOS (Apple Silicon).
@@ -238,6 +259,7 @@ Press `ctrl-space`, then the key.
 | `themes/winter-is-coming-dark-blue.json` | The color theme |
 | `fonts/` | Iosevka Fixed Extended and the script that makes it |
 | `AGENTS.local.md` | Notes for coding agents (Claude Code, ...) that change this setup |
+| `skills/herdr/` | The Claude Code skill for agents that run in Herdr |
 
 Herdr writes many other files in this folder (state, telemetry, its own layouts and mods).
 `.gitignore` ignores everything, then allows only the files above. When you add a mod,

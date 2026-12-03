@@ -148,6 +148,15 @@ A task list for the person and their agents. Herdr is only the UI.
 - Tested end to end (2026-12-02): a test agent started from the start path wrote `tasks note` and `tasks review`, and the
   sidebar and panel showed it live.
 
+## Agent skill `herdr` (2026-12-03, person's request)
+
+- `skills/herdr/SKILL.md`: a Claude Code skill for agents in Herdr: where am I (`hc get $HC_TERMINAL_ID`,
+  `labels.where`), find agents (`hc ls --json`), send with context (`From <where> (<address>): ...`).
+  It points to `hc --skill` and `herdr-app --skill` for the rest. hc 0.1.23 ships no skill file of its own.
+- Installed as the link `~/.claude/skills/herdr` -> this folder. `~/.claude/CLAUDE.md` has a "Herdr" section that
+  tells agents to use it when `$HC_TERMINAL_ID` is set.
+- Not tested: a message between two unrelated agents. A send to a plain program (`cat`) arrived with no tag.
+
 ## Font: Iosevka Fixed Extended (2026-12-01)
 
 - `settings.json` `font` and `ui_font` = `Iosevka Fixed Extended` (Ghostty uses `Iosevka Fixed Medium Extended`).

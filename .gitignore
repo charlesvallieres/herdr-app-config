@@ -24,5 +24,6 @@
 !/mods/task-start/
 !/mods/tasks-toggle/
 !/fonts/
+!/skills/
 jsconfig.json
 *.d.ts
