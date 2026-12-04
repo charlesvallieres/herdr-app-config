@@ -122,7 +122,7 @@ function place(s, ps) {
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
 const RAIL_CELL = 32;
 // The "Spaces" header row with its + (new space) button. Hidden by the person's choice (2026-12-01);
-// set to true to bring it back. cmd-n still makes a space.
+// set to true to bring it back. cmd-shift-n still makes a space.
 const SHOW_HEADER = false;
 // A space's name and its git tail never shrink below this, so a short one ("api")
 // stays readable instead of turning into an ellipsis next to a long branch.

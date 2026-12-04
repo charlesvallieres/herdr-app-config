@@ -181,8 +181,8 @@ Herdr applies the changes while it runs.
 
 | Key | Action |
 |---|---|
-| `cmd-n` | New space |
-| `cmd-t`, `cmd-alt-n` | New tab |
+| `cmd-shift-n` | New space |
+| `cmd-n`, `cmd-t`, `cmd-alt-n` | New tab |
 | `cmd-r` | Rename the tab |
 | `cmd-alt-r` | Rename the space |
 | `ctrl-1` … `ctrl-9` | Go to space 1 to 9 |
