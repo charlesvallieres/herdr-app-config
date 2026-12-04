@@ -97,6 +97,13 @@ Source: `~/.config/herdr/config.toml`.
   its space row only. An agent or a program in front of the shell opens it again. Compact + active: the space row
   gets `t.selected`, and the folder's links (`.herdr-links.json`) show on it. Code: `this.quiet` at the end of
   `spaceAgents`, `compact` in `row`, chips in `appChips`.
+- Drag and drop to move (2026-12-04, person's request): an agent row (not a sub-agent), or a tab row with one pane,
+  dragged onto another space's group (same machine) becomes a new tab there; onto the "New space" zone (shown under
+  the list while dragging), a new space. Herdr has no move command, and new labels alone don't move a pane:
+  `moveTerminal` runs `terminal.park` (pane gone, program runs, herdr labels dropped), waits for the labels to go,
+  then `hc label <t> herdr.space=<id> herdr.tab=<new id>` (an unknown id = a new space or tab), keeps the tab and
+  pane names, and focuses it. Drag code: `this.drag`, `dragMove` / `dragEnd` (window handlers on the root),
+  the groups' `on_mouse_move` set the target. Tested by hand with `hc`; the mouse drag itself is the person's test.
 - No "Spaces" header row (2026-12-01, person's choice): `SHOW_HEADER = false` near the top of
   `mods/my-spaces/main.js`; set it to `true` to bring the row back. Its + button went with it: `cmd-shift-n` = new space.
 - `cmd-up` / `cmd-down` = the row above / below under the spaces (2026-12-01, person's choice; were

@@ -18,6 +18,9 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
 - A quiet space shows only its space row: one tab with one pane, a shell at its prompt, no agent
   and no web server. When an agent or a program starts there, its tree opens again.
   The space row then has the selected background, and the folder's links.
+- Drag an agent onto another space to move it there, as a new tab. Drop it on **New space**
+  (at the bottom of the sidebar while you drag) to make a new space for it.
+  The agent keeps running, and Herdr then shows it. A tab with one pane drags the same way.
 - Agent status:
   - **Working:** a spinner.
   - **Blocked:** a "Needs you" pill.

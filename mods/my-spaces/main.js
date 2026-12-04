@@ -3,13 +3,14 @@
 // Under each space row: its agents, and their sub-agents under them (this mod replaces
 // the agents list, so it also sets the agent navigation order). Click a space to
 // switch, right-click for its menu, drag to reorder. Click an agent to focus its pane.
+// Drag an agent (or a tab with one pane) onto another space to move it there, or onto "New space".
 // A row whose terminal runs a web server (a process under it listens on a port and answers
 // HTTP) shows "3000 ↗": a click opens the server's address in the browser. This computer only.
 // A folder's fixed links come from a `.herdr-links.json` file in it or above it: "report ↗".
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, checking, home, readTextFile } from "herdr";
+import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, checking, home, readTextFile, settings, notify } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -272,6 +273,9 @@ export default class Spaces extends View {
     this.born = {};
     this.pressed = null;
     this.over = null;
+    // An agent row being dragged: { address, space, machine, name, program, tabName, paneName,
+    // x0, y0 (the press), moving (past 5 px), target (a space id, "new" or null), at, ghost }.
+    this.drag = null;
     this.scroll = ScrollHandle.new(); // the list's position: the active space is brought into view through it
     this.activeAt = -1; // the active space's place among the list's children (headers and rows), -1 when not drawn
     this.machines = [];
@@ -733,6 +737,7 @@ export default class Spaces extends View {
     // A program in front of the shell or an agent opens the space again (row() also checks web servers).
     const paneCount = new Map();
     for (const p of ps) paneCount.set(p.tab, (paneCount.get(p.tab) ?? 0) + 1);
+    this.paneCount = paneCount; // a tab row can be dragged only with one pane (see agentRows)
     this.quiet = new Map(); // space id -> its shell's terminal
     for (const s of spaces()) {
       const tabList = s.tabs ?? [], rows = by.get(s.id) ?? [];
@@ -749,6 +754,10 @@ export default class Spaces extends View {
     // The tree line starts under the space's tile (or a worktree's branch icon).
     const indent = tree ? 36 : 16;
     const shown = focused()?.agent;
+    // What a drag moves (see moveTerminal): the terminal, and the names to give it again there.
+    const named = (tabId) => (w.tabs ?? []).find((tb) => tb.id === tabId && tb.named)?.name ?? null;
+    const move = (address, name, program, tabId, paneName) =>
+      ({ address, name, program, tabId, tabName: named(tabId), paneName: paneName || null, space: w.id, machine: w.machine ?? null });
     const specs = rows.flatMap((r, i) => {
       const last = i === rows.length - 1;
       // A tab without agents: no status; selected while it's the tab on screen.
@@ -762,10 +771,13 @@ export default class Spaces extends View {
         on: w.active && r.tab.active,
         lines: [last ? "└" : "├"],
         click: () => { run("space.select", { id: w.id }); run("tab.select", { id: r.tab.id }); },
+        // A tab with splits doesn't drag: only one of its panes would move.
+        move: r.lead?.terminal && this.paneCount?.get(r.tab.id) === 1 ? move(r.lead.terminal, r.name, r.lead.program, r.tabId, r.lead.name) : null,
       }];
       const a = r.a;
       return [
-        { id: a.address, address: a.address, tabId: r.tabId, name: r.name, branch: this.branches.get(a.address), program: a.program, status: a.status, on: a.focused, lines: [last ? "└" : "├"], click: () => run("pane.focus", { pane: a.pane }) },
+        { id: a.address, address: a.address, tabId: r.tabId, name: r.name, branch: this.branches.get(a.address), program: a.program, status: a.status, on: a.focused, lines: [last ? "└" : "├"], click: () => run("pane.focus", { pane: a.pane }),
+          move: move(a.address, r.name, a.program, r.tabId, a.pane_name) },
         ...r.subs.map((s) => {
           const k = s.t;
           return {
@@ -838,6 +850,11 @@ export default class Spaces extends View {
       .when(r.on, (el) => el.bg(t.selected))
       .when(!r.on, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(r.click)
+      // A press can start a drag: it starts only once the pointer moves 5 px (render's window handlers).
+      .when(Boolean(r.move), (el) => el.on_mouse_down("left", (e) => {
+        this.drag = { ...r.move, x0: e.position.x, y0: e.position.y, moving: false, target: null, at: null, ghost: null };
+      }))
+      .when(this.drag?.moving === true && this.drag.address === r.move?.address, (el) => el.opacity(0.4))
       .children(r.lines.map((l) => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(l), (el) => el.border_l(1.5).border_color(t.input))
         .when(l === "└" || l === "├", (el) => el.border_b(1.5).rounded_bl(6))))
@@ -856,6 +873,45 @@ export default class Spaces extends View {
   menu(w) {
     // A popup is as tall as its items; height is only the most.
     openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
+  }
+
+  // Moves a dragged row's terminal to space `to` (a new tab there), or to a new space when `to` is null.
+  // Herdr has no command for it, and new labels alone don't move a pane. So: terminal.park takes the
+  // pane away (the program keeps running, and park drops its herdr labels), then new herdr.space and
+  // herdr.tab labels make Herdr adopt it there; an id Herdr doesn't know makes a new space or tab.
+  moveTerminal(m, to, cx) {
+    const hex = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+    // Labels take the machine's own ids: a remote space's id starts with "<machine>/".
+    const space = to ? to.slice(to.indexOf("/") + 1) : `sp${hex()}`;
+    const tab = `tb${hex()}`;
+    const labels = async () => {
+      try { return JSON.parse((await hc(["get", m.address, "--json"])).stdout).labels ?? {}; } catch { return null; }
+    };
+    cx.spawn(async (cx) => {
+      run("terminal.park", { terminal: m.address });
+      let parked = false;
+      for (let i = 0; i < 60 && !parked; i++) {
+        const l = await labels();
+        parked = Boolean(l) && !l["herdr.space"];
+        if (!parked) await cx.sleep(50);
+      }
+      if (!parked) {
+        notify({ title: "Could not move it", body: `${m.name} stays where it was.`, level: "error" });
+        return;
+      }
+      await hc(["label", m.address, `herdr.space=${space}`, `herdr.tab=${tab}`]);
+      // Then go to it, with the tab's and the pane's names, if someone gave them.
+      for (let i = 0; i < 60; i++) {
+        const p = panes().find((x) => x.terminal === m.address && (x.tab === tab || x.tab.endsWith(`/${tab}`)));
+        if (p) {
+          if (m.tabName) run("tab.rename", { id: p.tab, name: m.tabName });
+          if (m.paneName) run("pane.rename", { pane: p.pane, name: m.paneName });
+          run("pane.focus", { pane: p.pane });
+          return;
+        }
+        await cx.sleep(50);
+      }
+    });
   }
 
   orderingDue(now) {
@@ -1036,7 +1092,15 @@ export default class Spaces extends View {
           .when(fromIndex < i, line => line.bottom(0))
           .when(fromIndex > i, line => line.top(0)),
       ))
-      .on_mouse_move((_e, cx) => {
+      .on_mouse_move((e, cx) => {
+        // A dragged agent: this space is the target when it's another space on the same machine.
+        // `at` tells render's window handler that a space took this move (else it clears the target).
+        const d = this.drag;
+        if (d?.moving) {
+          d.target = d.space !== w.id && d.machine === (w.machine ?? null) ? w.id : null;
+          d.at = e.position;
+          return;
+        }
         const source = spaces().find(s => s.id === this.pressed);
         const over = source && (source.machine ?? null) === (w.machine ?? null) ? w.id : null;
         if (this.pressed !== null && this.over !== over) {
@@ -1056,7 +1120,10 @@ export default class Spaces extends View {
         cx.notify();
       })
       .child(head)
-      .when(!compact, (el) => el.children(this.agentRows(w, tree, t)));
+      .when(!compact, (el) => el.children(this.agentRows(w, tree, t)))
+      // The drop target: an accent frame over the whole group.
+      .when(this.drag?.moving === true && this.drag.target === w.id, (el) => el.child(
+        div().absolute().inset_0().rounded(8).border(1.5).border_color(t.accent).bg(t.accent + "14")));
   }
 
   compact({ w, i }, t) {
@@ -1073,6 +1140,34 @@ export default class Spaces extends View {
       .on_click(() => run("space.select", { id: w.id }))
       .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
+  }
+
+  // Every pointer move in the window: starts a pressed row's drag after 5 px, and moves its label.
+  dragMove(e, cx) {
+    const d = this.drag;
+    if (!d) return;
+    // Released outside the window: no release comes, so a move without the button ends the drag.
+    if (e.pressed_button !== "left") {
+      this.drag = null;
+      if (d.moving) cx.notify();
+      return;
+    }
+    if (!d.moving && Math.hypot(e.position.x - d.x0, e.position.y - d.y0) < 5) return;
+    d.moving = true;
+    // A space or the drop zone that took this move set `at` to it. None did: no target.
+    if (d.at?.x !== e.position.x || d.at?.y !== e.position.y) d.target = null;
+    const zoom = Number(settings().zoom) || 1;
+    d.ghost = { x: e.local_position.x / zoom, y: e.local_position.y / zoom };
+    cx.notify();
+  }
+
+  // A release anywhere in the window: a drag on a target moves the terminal; else nothing happens.
+  dragEnd(cx) {
+    const d = this.drag;
+    this.drag = null;
+    if (!d?.moving) return;
+    if (d.target) this.moveTerminal(d, d.target === "new" ? null : d.target, cx);
+    cx.notify();
   }
 
   render() {
@@ -1103,7 +1198,12 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
-    return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
+    const d = this.drag?.moving ? this.drag : null;
+    const toNew = d?.target === "new";
+    return v_flex().id("spaces-root").relative().size_full().min_h(0).bg(t.chrome).text_size(13)
+      .when(Boolean(d), el => el.cursor_grabbing())
+      .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
+      .on_window_mouse_up("left", (_e, cx) => this.dragEnd(cx))
       .when(SHOW_HEADER, el => el.child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))
@@ -1116,6 +1216,20 @@ export default class Spaces extends View {
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
         .children(list))
+      // While an agent is dragged: the drop zone for a new space, under the list (always in view).
+      .when(Boolean(d) && !collapsed, el => el.child(h_flex().id("drop-new-space").mx(8).mb(10).h(34).flex_none()
+        .gap(7).items_center().justify_center().rounded(8).border(1.5).border_dashed()
+        .border_color(toNew ? t.accent : t.input).when(toNew, el => el.bg(t.accent + "14"))
+        .text_size(12).text_color(toNew ? t.foreground : t.muted)
+        .on_mouse_move((e) => { const x = this.drag; if (x?.moving) { x.target = "new"; x.at = e.position; } })
+        .child(svg("mods/workspace-chrome/plus.svg").size(12).flex_none())
+        .child(d.machine ? `New space on ${d.machine}` : "New space")))
+      // The dragged row's icon and name follow the pointer (inside the sidebar only).
+      .when(Boolean(d?.ghost), el => el.child(h_flex().absolute().left(d.ghost.x + 14).top(d.ghost.y + 8).max_w(220).h(24)
+        .px(8).gap(6).items_center().rounded(7).bg(t.popover).border_1().border_color(t.border).shadow_md()
+        .text_size(12).text_color(t.foreground)
+        .child(programIcon(d.program, 13, t.foreground))
+        .child(div().min_w(0).truncate().child(d.name))))
       // On the rail (where macOS's window buttons hide the top row's toggle), » widens the sidebar again.
       .when(collapsed, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
         .child(div().id("expand").text_size(13).text_color(t.dim).hover(s => s.text_color(t.foreground)).on_click(toggleSidebar).child("»"))));
