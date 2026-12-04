@@ -9,6 +9,7 @@ Source: `~/.config/herdr/config.toml`.
     were tab and agent prev/next), `cmd-alt-shift-arrows` = pane resize (replaces the default pane swap).
   - `cmd-enter` = split right, `cmd-shift-enter` = split down (swapped 2026-12-04, person's choice;
     `cmd-shift-enter` replaces the default zoom). Zoom is `ctrl-space z`.
+  - `cmd-n` = new tab, `cmd-shift-n` = new space (2026-12-04, person's choice; `cmd-n` was new space).
   - `cmd-left/right` stay line start/end in terminals (person's choice).
   - `cmd-w` = close pane, `cmd-shift-w` = close tab (person's choice; the defaults are the reverse).
     Since 2026-12-01 `cmd-w` = `mod.open:close-pane` (person's request): a shell at its prompt or a mod pane
@@ -97,7 +98,7 @@ Source: `~/.config/herdr/config.toml`.
   gets `t.selected`, and the folder's links (`.herdr-links.json`) show on it. Code: `this.quiet` at the end of
   `spaceAgents`, `compact` in `row`, chips in `appChips`.
 - No "Spaces" header row (2026-12-01, person's choice): `SHOW_HEADER = false` near the top of
-  `mods/my-spaces/main.js`; set it to `true` to bring the row back. Its + button went with it: `cmd-n` = new space.
+  `mods/my-spaces/main.js`; set it to `true` to bring the row back. Its + button went with it: `cmd-shift-n` = new space.
 - `cmd-up` / `cmd-down` = the row above / below under the spaces (2026-12-01, person's choice; were
   `space.prev` / `space.next`). keys.json sends `my-spaces.prev` / `my-spaces.next`, and the mod's
   `nextCommand()` loop moves to that row and wraps around: agents and kept sub-agents (`pane.focus`), tabs without
