@@ -7,7 +7,8 @@ Source: `~/.config/herdr/config.toml`.
 - `keys.json` keeps the shipped defaults and adds the TUI keys, moved from Ctrl to Cmd.
   - Arrows: `cmd-alt-arrows` and `ctrl-alt-arrows` = pane focus (person's choice; `cmd-alt-arrows`
     were tab and agent prev/next), `cmd-alt-shift-arrows` = pane resize (replaces the default pane swap).
-  - `cmd-shift-enter` = split right (replaces the default zoom). Zoom is `ctrl-space z`.
+  - `cmd-enter` = split right, `cmd-shift-enter` = split down (swapped 2026-12-04, person's choice;
+    `cmd-shift-enter` replaces the default zoom). Zoom is `ctrl-space z`.
   - `cmd-left/right` stay line start/end in terminals (person's choice).
   - `cmd-w` = close pane, `cmd-shift-w` = close tab (person's choice; the defaults are the reverse).
     Since 2026-12-01 `cmd-w` = `mod.open:close-pane` (person's request): a shell at its prompt or a mod pane

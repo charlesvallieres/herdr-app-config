@@ -198,8 +198,8 @@ Herdr applies the changes while it runs.
 
 | Key | Action |
 |---|---|
-| `cmd-d`, `cmd-shift-enter` | Split right |
-| `cmd-shift-d`, `cmd-enter` | Split down |
+| `cmd-d`, `cmd-enter` | Split right |
+| `cmd-shift-d`, `cmd-shift-enter` | Split down |
 | `cmd-alt-arrows`, `ctrl-alt-arrows` | Go to the pane in that direction |
 | `cmd-alt-shift-arrows` | Resize the pane |
 | `ctrl-space z` | Zoom the pane |

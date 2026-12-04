@@ -57,8 +57,8 @@
     "ctrl-8": "space.select:8",
     "ctrl-9": "space.select:9",
 
-    "cmd-enter": "pane.split:down",
-    "cmd-shift-enter": "pane.split:right",
+    "cmd-enter": "pane.split:right",
+    "cmd-shift-enter": "pane.split:down",
     "cmd-alt-shift-left": "pane.resize:left",
     "cmd-alt-shift-down": "pane.resize:down",
     "cmd-alt-shift-up": "pane.resize:up",
