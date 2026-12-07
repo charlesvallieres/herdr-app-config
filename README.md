@@ -56,15 +56,12 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
 One task list for you and your agents. The `tasks` CLI keeps it (a separate project:
 `tasks`, Rust + SQLite). Herdr is one frontend: it shows the list, and refreshes about 1 second after each change.
 
-> **Off for now.** The Tasks section and the Tasks panel are hidden, and their keys are not bound.
-> The mods stay in `mods/`. To turn them on again:
+> **The sidebar section is off for now.** The Tasks panel is on (`cmd-shift-t`).
+> The Tasks section in the sidebar is hidden, and `cmd-alt-t` is not bound. To show it again:
 > 1. In `layouts/my-main.json`, remove `"hidden": true` from the `tasks-side` block.
-> 2. Add this block after `changes` in the `panel-body` stack:
->    `{ "id": "tasks", "type": "block", "content": { "mod": "tasks", "props": { "view": "panel" } } }`
-> 3. In `keys.json`, bind `"cmd-shift-t": "mod.open:tasks-toggle"` and `"cmd-alt-t": "tasks.fold"`.
-> 4. In `mods/tasks/mod.json`, add the palette entry "Tasks: open the panel" (`mod.open` `tasks-toggle`).
+> 2. In `keys.json`, bind `"cmd-alt-t": "tasks.fold"`.
 >
-> The text below tells how it works when it is on.
+> The text below tells how the section works when it is on.
 
 - **Sidebar, under the spaces:** the open tasks of the shown space first, then the other spaces,
   then the tasks closed in the last 7 days (folded).
@@ -240,6 +237,7 @@ Press `ctrl-space`, then the key.
 | Key | Action |
 |---|---|
 | `cmd-g` | Show or hide the Changes panel |
+| `cmd-shift-t` | Show or hide the Tasks panel |
 | `cmd-shift-g`, `cmd-alt-g` | Open or close lazygit |
 | `cmd-b` | Show or hide the sidebar |
 | `cmd-shift-b` | Show or hide the tab bar |

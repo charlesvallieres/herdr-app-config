@@ -2,6 +2,7 @@
   "place": "none",
   "title": "Tasks",
   "palette": [
+    { "title": "Tasks: open the panel", "command": "mod.open", "args": { "name": "tasks-toggle" }, "words": "todo task list" },
     { "title": "Tasks: open the assistant", "command": "tab.new", "args": { "name": "Tasks assistant", "argv": ["claude"], "task": "Use the tasks skill. Show me the open tasks, then help me plan." }, "words": "todo task plan agent" }
   ]
 }

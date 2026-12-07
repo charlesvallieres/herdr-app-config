@@ -131,6 +131,9 @@ the `tasks` child is out of the `panel-body` stack; `cmd-shift-t` and `cmd-alt-t
 the panel" is gone ("open the assistant" stays). `allowPanel()` now follows the layout: it removes `"tasks"` from
 `workspace.panels` when `panel-body` has no `tasks` child (else the tabs mod could open an empty panel on a space switch).
 The README's Tasks section lists the 4 steps to turn it on again. The notes below describe it when it is on.
+**Panel back (2026-12-07, same day, person's request: "cmd-shift-t should open/close the task panel").** The `tasks`
+child is in `panel-body` again, `cmd-shift-t` = `mod.open:tasks-toggle`, and the palette's "Tasks: open the panel" is
+back. Only the sidebar section stays off (`tasks-side` hidden, `cmd-alt-t` unbound).
 
 - The logic is the `tasks` CLI, a separate project: `~/Projects/tasks` (Rust + `rusqlite`, local git, no remote;
   rewritten from Bun on 2026-12-04). `install.sh` builds it, copies it to `~/.local/bin/tasks` and links the Claude Code

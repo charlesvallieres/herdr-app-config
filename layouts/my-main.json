@@ -148,6 +148,16 @@
                       "content": {
                         "mod": "changes"
                       }
+                    },
+                    {
+                      "id": "tasks",
+                      "type": "block",
+                      "content": {
+                        "mod": "tasks",
+                        "props": {
+                          "view": "panel"
+                        }
+                      }
                     }
                   ],
                   "active": "files"
