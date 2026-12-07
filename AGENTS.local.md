@@ -126,6 +126,12 @@ Source: `~/.config/herdr/config.toml`.
 
 A task list for the person and their agents. Herdr is only the UI.
 
+**UI off (2026-12-07, person's request: "keep the code but hide it in the UI").** `tasks-side` has `"hidden": true`;
+the `tasks` child is out of the `panel-body` stack; `cmd-shift-t` and `cmd-alt-t` are unbound; the palette's "Tasks: open
+the panel" is gone ("open the assistant" stays). `allowPanel()` now follows the layout: it removes `"tasks"` from
+`workspace.panels` when `panel-body` has no `tasks` child (else the tabs mod could open an empty panel on a space switch).
+The README's Tasks section lists the 4 steps to turn it on again. The notes below describe it when it is on.
+
 - The logic is the `tasks` CLI, a separate project: `~/Projects/tasks` (Rust + `rusqlite`, local git, no remote;
   rewritten from Bun on 2026-12-04). `install.sh` builds it, copies it to `~/.local/bin/tasks` and links the Claude Code
   skill `~/.claude/skills/tasks`. Its `CLAUDE.md` lists what the mods depend on (`ls --json` fields, `where --json`,

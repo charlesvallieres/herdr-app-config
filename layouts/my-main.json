@@ -39,6 +39,7 @@
             {
               "id": "tasks-side",
               "type": "block",
+              "hidden": true,
               "content": {
                 "mod": "tasks",
                 "props": {
@@ -146,16 +147,6 @@
                       "type": "block",
                       "content": {
                         "mod": "changes"
-                      }
-                    },
-                    {
-                      "id": "tasks",
-                      "type": "block",
-                      "content": {
-                        "mod": "tasks",
-                        "props": {
-                          "view": "panel"
-                        }
                       }
                     }
                   ],

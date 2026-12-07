@@ -24,11 +24,15 @@ export const sidePx = () => find(layout(), "tasks-side")?.size?.px ?? null;
 export const sideFolded = () => (sidePx() ?? Infinity) <= SIDE_HEADER + 1;
 
 // The shipped tabs mod remembers the right panel per space, but only for names in this list.
-// Without "tasks" in it, a space switch would close the Tasks panel.
+// Without "tasks" in it, a space switch would close the Tasks panel. With it but no Tasks block
+// in the layout (the panel turned off), a space switch would open an empty panel: so the list
+// follows the layout.
 export function allowPanel() {
   const cur = shared("workspace.panels");
   const list = Array.isArray(cur) ? cur : ["files", "changes"];
-  if (!list.includes("tasks")) setShared("workspace.panels", [...list, "tasks"]);
+  const inLayout = Boolean(find(find(layout(), "panel-body"), "tasks"));
+  if (inLayout && !list.includes("tasks")) setShared("workspace.panels", [...list, "tasks"]);
+  if (!inLayout && list.includes("tasks")) setShared("workspace.panels", list.filter((x) => x !== "tasks"));
 }
 
 export function showPanel(id) {
