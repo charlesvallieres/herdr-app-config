@@ -1,7 +1,8 @@
-// Tasks from the `tasks` CLI (~/Projects/herdr-tasks): one list for the person and their agents.
+// Tasks from the `tasks` CLI (~/Projects/tasks): one list for the person and their agents.
 // props.view:
 // - "sidebar": a compact list under the spaces. The shown space's tasks first, then the others.
-// - "panel": the right stack's Tasks panel: the list, the selected task, a "New task" field.
+// - "panel": the right stack's Tasks panel: the list (a click on a label filters it), the selected task,
+//   a "New task" field.
 // - "menu": a task's right-click menu (a popup; props.id).
 // Herdr only shows the list: every change runs the CLI, and a folder watch reloads it.
 
@@ -10,7 +11,7 @@ import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, TextView, S
 import { checking, closeOverlay, nextCommand, props, run, setShared, shared, spaces, theme } from "herdr";
 import { TaskList, OPEN, tasks } from "./store.js";
 import {
-  agentIndex, agentMark, ago, allowPanel, goToAgent, groupHeader, groups, narrow, openMenu, openStart,
+  agentIndex, agentMark, ago, allowPanel, goToAgent, groupHeader, groups, labelPill, narrow, openMenu, openStart,
   panelShown, programIcon, showPanel, SIDE_HEADER, sideFolded, sidePx, STATUS_LABEL, statusColor, taskRow, togglePanel, who,
 } from "./ui.js";
 
@@ -50,6 +51,10 @@ export default class Tasks extends View {
       this.body = TextareaState.new({ placeholder: "Description (Markdown)", rows: 8 });
       this.title.on("submit", (_e, cx) => this.save(cx));
       this.deleting = null;
+      this.labelFilter = null; // the list shows only the tasks with this label
+      this.editLabels = [];
+      this.newLabel = InputState.new({ placeholder: "New label, Enter to add" });
+      this.newLabel.on("submit", (_e, cx) => { this.takeNewLabels(); cx.notify(); });
     }
 
     // cmd-alt-t (keys.json "tasks.fold") folds or unfolds the sidebar section.
@@ -120,13 +125,24 @@ export default class Tasks extends View {
       onToggle: (task, cx) => this.toggle(task, cx),
       onStart: (task) => openStart(task),
       onMenu: (task) => openMenu(task),
+      // Labels show in the panel only: the sidebar is too narrow.
+      labels: this.view === "panel",
+      labelOn: this.labelFilter,
+      onLabel: (label, cx) => this.filterLabel(label, cx),
     };
+  }
+
+  // A click on a label filters the panel's list. A click on the same label again ends the filter.
+  filterLabel(label, cx) {
+    this.labelFilter = this.labelFilter === label ? null : label;
+    cx.notify();
   }
 
   // The groups as rows: headers, then tasks unless folded.
   listRows(t, agentOf) {
     const selected = shared("tasks.selected");
-    const gs = groups(this.list.items, here(), this.mode);
+    const items = this.labelFilter ? this.list.items.filter((x) => (x.labels ?? []).includes(this.labelFilter)) : this.list.items;
+    const gs = groups(items, here(), this.mode);
     const rows = [];
     for (const g of gs) {
       if (!g.tasks.length && !g.here) continue;
@@ -196,9 +212,24 @@ export default class Tasks extends View {
   edit(task, cx) {
     this.editing = task.id;
     this.editSpace = task.space ?? null;
+    this.editLabels = [...(task.labels ?? [])];
     this.title.set_value(task.title);
     this.body.set_value(task.body ?? "");
+    this.newLabel.set_value("");
     this.title.focus();
+    cx.notify();
+  }
+
+  // The text of the "New label" field goes into the edited labels. A comma separates labels, as in the CLI.
+  takeNewLabels() {
+    for (const l of this.newLabel.value().split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (!this.editLabels.includes(l)) this.editLabels.push(l);
+    }
+    this.newLabel.set_value("");
+  }
+
+  toggleEditLabel(label, cx) {
+    this.editLabels = this.editLabels.includes(label) ? this.editLabels.filter((l) => l !== label) : [...this.editLabels, label];
     cx.notify();
   }
 
@@ -206,7 +237,13 @@ export default class Tasks extends View {
     const task = this.list.get(this.editing);
     const title = this.title.value().trim();
     if (!task || !title) return;
+    this.takeNewLabels(); // a label typed without Enter counts too
     const args = ["edit", String(task.id), "--title", title, "--body", this.body.value(), "--space", this.editSpace ?? ""];
+    const old = task.labels ?? [];
+    const added = this.editLabels.filter((l) => !old.includes(l));
+    const removed = old.filter((l) => !this.editLabels.includes(l));
+    if (added.length) args.push("--label", added.join(","));
+    if (removed.length) args.push("--unlabel", removed.join(","));
     this.editing = null;
     this.list.act(args, cx);
   }
@@ -258,6 +295,8 @@ export default class Tasks extends View {
     if (this.editing === task.id) {
       const names = [...new Set(spaces().filter((s) => !s.machine).map((s) => s.name))];
       if (this.editSpace && !names.includes(this.editSpace)) names.push(this.editSpace);
+      // The labels in use (the loaded tasks), and the ones this edit added.
+      const known = [...new Set([...this.list.items.flatMap((x) => x.labels ?? []), ...this.editLabels])].sort();
       return v_flex().p(14).gap(10)
         .child(div().text_size(11).text_color(t.dim).child(`Edit #${task.id}`))
         .child(div().id("edit-title").h(32).px(10).flex().items_center().rounded(8).border_1().border_color(t.input).bg(t.background)
@@ -270,6 +309,12 @@ export default class Tasks extends View {
         .child(h_flex().flex_wrap().gap(6)
           .children(names.map((n, i) => this.chip(t, `edit-space-${i}`, n, this.editSpace === n, (_e, cx) => { this.editSpace = n; cx.notify(); })))
           .child(this.chip(t, "edit-space-none", "None", this.editSpace === null, (_e, cx) => { this.editSpace = null; cx.notify(); })))
+        .child(div().text_size(11).text_color(t.dim).child("Labels"))
+        .when(known.length > 0, (el) => el.child(h_flex().flex_wrap().gap(6)
+          .children(known.map((l, i) => this.chip(t, `edit-label-${i}`, l, this.editLabels.includes(l), (_e, cx) => this.toggleEditLabel(l, cx))))))
+        .child(div().id("edit-new-label").h(28).px(10).flex().items_center().rounded(7).border_1().border_color(t.input).bg(t.background)
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+          .child(Input.new(this.newLabel).w_full().h_full().text_size(12).text_color(t.foreground)))
         .child(h_flex().pt(4).gap(8).justify_end()
           .child(this.button(t, "edit-cancel", "Cancel", (_e, cx) => { this.editing = null; cx.notify(); }))
           .child(this.button(t, "edit-save", "Save", (_e, cx) => this.save(cx), true)));
@@ -280,7 +325,10 @@ export default class Tasks extends View {
           .child(div().child(`#${task.id}`))
           .child(div().child("·")).child(div().text_color(t.muted).child(task.space ?? "no space"))
           .child(div().child("·")).child(div().child(`${ago(task.created_at)} by ${who(task.created_by, agentOf)}`)))
-        .child(div().text_size(15).font_semibold().whitespace_normal().text_color(t.foreground).child(task.title)))
+        .child(div().text_size(15).font_semibold().whitespace_normal().text_color(t.foreground).child(task.title))
+        .when((task.labels ?? []).length > 0, (el) => el.child(h_flex().pt(2).flex_wrap().gap(4)
+          .children(task.labels.map((l, i) =>
+            labelPill(t, `detail-label-${i}`, l, (label, cx) => this.filterLabel(label, cx), this.labelFilter === l))))))
       .child(h_flex().flex_wrap().gap(6).children(STATUSES.map((s) =>
         this.chip(t, `status-${s}`, STATUS_LABEL[s], task.status === s, (_e, cx) => this.setStatus(task, s, cx), statusColor(t, s)))))
       .child(h_flex().h(34).px(10).gap(8).items_center().rounded(8).bg(t.raised).text_size(12)
@@ -320,6 +368,10 @@ export default class Tasks extends View {
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("Tasks"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${open} open`))
+        .when(Boolean(this.labelFilter), (el) => el.child(div().id("label-filter").h(20).px(7).flex().items_center().flex_none()
+          .rounded(5).bg(t.accent + "22").text_size(10.5).text_color(t.foreground).cursor_pointer().hover((s) => s.opacity(0.85))
+          .tooltip("Show all the tasks").on_click((_e, cx) => this.filterLabel(this.labelFilter, cx))
+          .child(`${this.labelFilter}  ×`)))
         .child(div().flex_1())
         .child(h_flex().gap(4)
           .child(this.chip(t, "mode-here", "This space", this.mode === "here", setMode("here")))

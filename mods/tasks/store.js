@@ -1,4 +1,4 @@
-// The task list comes from the `tasks` CLI (~/Projects/herdr-tasks). This mod only shows it:
+// The task list comes from the `tasks` CLI (~/Projects/tasks). This mod only shows it:
 // every change goes through the CLI, which rewrites `signal/changed` after each write.
 // We watch that folder, never the database folder: a read changes its -wal and -shm files.
 
@@ -63,7 +63,7 @@ export class TaskList {
       } while (this.again);
     } catch (e) {
       this.error = /not found|No such file|ENOENT/i.test(String(e?.message ?? e))
-        ? "The tasks CLI is missing: run ~/Projects/herdr-tasks/install.sh"
+        ? "The tasks CLI is missing: run ~/Projects/tasks/install.sh"
         : String(e?.message ?? e);
     } finally {
       this.loading = false;

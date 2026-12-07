@@ -104,12 +104,26 @@ export function statusBox(t, status) {
   }
 }
 
-// One task. `o`: { prefix, selected, hovered, indent, agentOf, onClick, onHover, onToggle, onStart, onMenu }.
+// A label as a small pill. With `onClick`, a click shows the tasks that have this label.
+export function labelPill(t, id, label, onClick, on = false) {
+  return div().id(id).h(18).px(6).flex().items_center().flex_none().rounded(5).text_size(10.5)
+    .bg(on ? t.accent + "22" : t.raised).text_color(on ? t.foreground : t.muted)
+    .when(Boolean(onClick), (el) => el.cursor_pointer().hover((s) => s.text_color(t.foreground))
+      .tooltip(`Show the tasks labeled ${label}`)
+      .on_click((_e, cx) => { cx.stop_propagation(); onClick(label, cx); }))
+    .child(label);
+}
+
+const ROW_LABELS = 2; // a row shows this many labels, then "+N"
+
+// One task. `o`: { prefix, selected, hovered, indent, agentOf, onClick, onHover, onToggle, onStart, onMenu,
+// labels (show them), labelOn (the filtered label), onLabel }.
 export function taskRow(t, task, o) {
   const agent = o.agentOf(task);
   const open = OPEN.has(task.status);
   const color = o.selected ? t.foreground : task.status === "todo" ? t.muted : open ? t.foreground : t.dim;
   const mark = agent && open ? agentMark(t, agent.status) : null;
+  const labels = o.labels ? task.labels ?? [] : [];
   return h_flex().id(`${o.prefix}-${task.id}`).h(26).flex_none().pl(o.indent ?? 8).pr(6).gap(8).rounded(7).items_center()
     .text_size(12.5).cursor_pointer()
     .when(o.selected, (el) => el.bg(t.selected))
@@ -122,6 +136,10 @@ export function taskRow(t, task, o) {
       .on_click((_e, cx) => { cx.stop_propagation(); o.onToggle(task, cx); })
       .child(statusBox(t, task.status)))
     .child(div().flex_1().min_w(0).truncate().text_color(color).when(!open, (el) => el.line_through()).child(task.title))
+    .children(labels.slice(0, ROW_LABELS).map((l, i) =>
+      labelPill(t, `${o.prefix}-label-${task.id}-${i}`, l, o.onLabel, l === o.labelOn)))
+    .when(labels.length > ROW_LABELS, (el) => el.child(div().id(`${o.prefix}-labels-more-${task.id}`).flex_none()
+      .text_size(10.5).text_color(t.dim).tooltip(labels.slice(ROW_LABELS).join(", ")).child(`+${labels.length - ROW_LABELS}`)))
     // ▶ starts an agent: on hover, for an open task without a live agent.
     .when(o.hovered && open && !agent, (el) => el.child(div().id(`${o.prefix}-start-${task.id}`).flex_none().px(5).h(18).rounded(5)
       .flex().items_center().text_size(10).text_color(t.accent).hover((s) => s.bg(t.raised)).tooltip("Start an agent…")

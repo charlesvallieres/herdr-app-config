@@ -54,7 +54,7 @@ The font is Iosevka Fixed Extended, and the theme is Winter is Coming (Dark Blue
 ### Tasks
 
 One task list for you and your agents. The `tasks` CLI keeps it (a separate project:
-`herdr-tasks`, Bun + SQLite). Herdr only shows it, and refreshes about 1 second after each change.
+`tasks`, Rust + SQLite). Herdr is one frontend: it shows the list, and refreshes about 1 second after each change.
 
 - **Sidebar, under the spaces:** the open tasks of the shown space first, then the other spaces,
   then the tasks closed in the last 7 days (folded).
@@ -70,6 +70,9 @@ One task list for you and your agents. The `tasks` CLI keeps it (a separate proj
     Click again to unfold it at its last height. You can also drag the line above it.
 - **Tasks panel** (`cmd-shift-t`, in the place of Changes): the list (this space or all), the selected task
   (status, agent and "Go to agent", description, history and notes, Edit, Delete) and a "New task" field.
+  - Labels: a row shows its first 2 labels, then "+N". The selected task shows all of them under its title.
+    A click on a label shows only the tasks with that label. Click it again, or the label in the header, to show all.
+  - Edit has a Labels section: click a label in use to add or remove it, or type a new one (a comma separates labels).
 - **Start an agent (▶):** a dialog shows the space (default: the task's space), the agent and the first message.
   You can change all three. The agent starts in a new tab of that space, and the task becomes "doing", assigned to it.
   The agent reports with `tasks note` and `tasks review`. You set Done.

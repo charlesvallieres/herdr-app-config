@@ -126,10 +126,16 @@ Source: `~/.config/herdr/config.toml`.
 
 A task list for the person and their agents. Herdr is only the UI.
 
-- The logic is the `tasks` CLI, a separate project: `~/Projects/herdr-tasks` (Bun + `bun:sqlite`, local git, no remote).
-  `install.sh` links `~/.local/bin/tasks` and the Claude Code skill `~/.claude/skills/tasks`. Its `CLAUDE.md` lists
-  what the mods depend on (`ls --json` fields, `where --json`, `--by`, `start --terminal`, the status names).
-- Data: `~/.local/share/herdr-tasks/` (`db/tasks.db`, `signal/changed`). Never in iCloud: sync damages SQLite.
+- The logic is the `tasks` CLI, a separate project: `~/Projects/tasks` (Rust + `rusqlite`, local git, no remote;
+  rewritten from Bun on 2026-12-04). `install.sh` builds it, copies it to `~/.local/bin/tasks` and links the Claude Code
+  skill `~/.claude/skills/tasks`. Its `CLAUDE.md` lists what the mods depend on (`ls --json` fields, `where --json`,
+  `--by`, `start --terminal`, the status names).
+- Data: `data/` in that project (git ignores it: `db/tasks.db`, `signal/changed`). Never in iCloud: sync damages SQLite.
+- Labels (2026-12-07, person's request): each task has `labels`, a sorted array in the JSON. The CLI: `add --label a,b`,
+  `edit --label a --unlabel b`, `ls --label a,b` (all of them), `tasks labels`. A label change is one `edit` event
+  (`labels: +a, -b`), so the history shows "changed labels". The panel only: rows show 2 labels then "+N" (the
+  sidebar is too narrow); a click on a label filters the list (`labelFilter`, not kept after a reload); Edit sends only
+  the differences (`--label`, `--unlabel`). The known labels come from the loaded tasks (`ls --all --done-within 7`).
 - `mods/tasks/`: one mod, `props.view` = `sidebar` (block `tasks-side` under `spaces` in `sidebar-lists`), `panel`
   (child `tasks` of the `panel-body` stack) or `menu` (a task's right-click popup, `props.id`).
   - `store.js`: every change runs `tasks --json --by person ...`. Reload: `watchFolder` on the `signal/` folder
